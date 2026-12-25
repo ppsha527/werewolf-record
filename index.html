@@ -97,6 +97,13 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 .tag.fill{color:#fff;border-color:transparent}
 .c-w{color:var(--w)}.c-g{color:var(--g)}.c-v{color:var(--v)}.c-t{color:var(--t)}.c-x{color:var(--x)}.c-u{color:var(--mute)}
 .fill.c-w{background:var(--w)}.fill.c-g{background:var(--g)}.fill.c-v{background:var(--v)}.fill.c-t{background:var(--t)}.fill.c-x{background:var(--x)}.fill.c-u{background:var(--mute)}
+
+.seat{overflow:hidden}
+.seat .num,.seat .nm,.seat .mt,.seat .sf,.seat .cd,.seat .me{white-space:nowrap}
+.center .who,.center .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.center .tags{flex-wrap:nowrap}
+.center .btns{max-width:100%}
+.center .btns button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <main class="wrap main">
 <div class="colL">
@@ -568,7 +575,7 @@ function renderHead(){
   $('meSel').innerHTML=`<option value="-1">我是…號</option>`+S.players.map((p,i)=>`<option value="${i}"${S.me===i?' selected':''}>我是 ${i+1} 號</option>`).join('');
   const grp=c=>t.roles.filter(r=>c.includes(r[2])).map(r=>r[0]+(r[1]>1?'×'+r[1]:'')).join('、');$('tplTip').textContent=[['好人','gv'],['狼人','w'],['第三方','t'],['可變陣營','x']].map(([l,c])=>grp(c)&&l+'：'+grp(c)).filter(Boolean).join('　｜　')+(t.tip?'　｜　'+t.tip:'');
 }
-function tagFor(text,dashed){const c=campOf(text);return `<span class="tag ${dashed?'':'fill '}c-${c}"${dashed?' style="border-style:dashed"':''}>${esc(text)}</span>`}
+function tagFor(text,dashed,short){if(short)return `<span class="tag ${dashed?'':'fill '}" style="color:${dashed?'var(--moon)':'#141823'};${dashed?'border-color:var(--moon);border-style:dashed':'background:var(--moon);border-color:transparent'}">${esc(ab2(text))}</span>`;const c=campOf(text);return `<span class="tag ${dashed?'':'fill '}c-${c}"${dashed?' style="border-style:dashed"':''}>${esc(text)}</span>`}
 function renderPlayers(){renderSeats();renderCenter()}
 function arrowSVG(){
   const ses=S.sessions[S.cur],dir=ses.side,n=S.players.length;
@@ -588,9 +595,9 @@ function renderSeats(){
   $('seats').innerHTML=arrowSVG()+S.players.map((p,i)=>{
     const a=-Math.PI/2+i*2*Math.PI/n,pos=ord.findIndex(o=>o.p===i);
     return `<button class="seat${S.me===i?' mine':''}${p.dead?' dead':''}${S.sel===i?' sel':''}" data-seat="${i}" style="left:${50+R*Math.cos(a)}%;top:${50+R*Math.sin(a)}%" aria-label="${i+1}號">
-      ${S.me===i?'<span class="me">我</span>':''}${incomingOf(i).some(x=>x.lucky)?'<span class="lk" title="幸運兒">🍀</span>':''}${pos>=0?`<span class="ord">${pos+1}</span>`:''}${p.boom?'<span class="cd" style="color:#ff3b30;border-color:#ff3b30">自爆</span>':S.wd.includes(i)?'<span class="cd">退水</span>':S.cands.includes(i)?'<span class="cd">上警</span>':''}
+      ${S.me===i?'<span class="me">我</span>':''}${incomingOf(i).some(x=>x.lucky)?'<span class="lk" title="幸運兒">🍀</span>':''}${pos>=0?`<span class="ord">${pos+1}</span>`:''}${p.boom?'<span class="cd" style="color:#ff3b30;border-color:#ff3b30">爆</span>':S.wd.includes(i)?'<span class="cd">退</span>':S.cands.includes(i)?'<span class="cd">警</span>':''}
       <span class="num">${i+1}</span>${p.claim||p.guess?`<span class="mts">${p.claim?`<span class="mt fill">${esc(ab2(p.claim))}</span>`:''}${p.guess?`<span class="mt g">${esc(ab2(p.guess))}</span>`:''}</span>`:`<span class="nm">${esc(p.name)}</span>`}
-      ${S.sheriff===i?'<span class="sf">警長</span>':S.ex.includes(i)?'<span class="sf ex">前警長</span>':''}
+      ${S.sheriff===i?'<span class="sf">警</span>':S.ex.includes(i)?'<span class="sf ex">前</span>':''}
     </button>`}).join('');
 }
 function sideBtns(i){
@@ -612,7 +619,7 @@ function renderCenter(){$('center').classList.toggle('sd',!!sideBtns(S.sel));
     <div class="sub">${esc(ses)}${pos>=0?` · 第${pos+1}位發言`:''}</div>
     ${abSummary(p).map(([l,t])=>`<div class="sub">${l}：${t}</div>`).join('')}
     ${incomingOf(i).map(x=>`<div class="sub">${x.text}</div>`).join('')}
-    ${p.claim||p.guess?`<div class="tags">${p.claim?tagFor(p.claim,false):''}${p.guess?tagFor(p.guess,true):''}</div>`:''}
+    ${p.claim||p.guess?`<div class="tags">${p.claim?tagFor(p.claim,false,1):''}${p.guess?tagFor(p.guess,true,1):''}</div>`:''}
     <textarea data-sn="${i}" placeholder="${esc(ses)} 發言…" aria-label="${i+1}號 ${esc(ses)} 發言">${esc(pos>=0?ord[pos].note:'')}</textarea>
     ${sideBtns(i)}
     <div class="btns"><button data-p="${i}">編輯</button><button data-nx>下一位 →</button></div>`;
