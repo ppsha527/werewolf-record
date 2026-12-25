@@ -211,6 +211,17 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   body.viewonly .bar>*:not(#modeBtn){display:none}
   body.viewonly .center textarea,body.viewonly .center .btns{display:none}
   body.viewonly .seat{pointer-events:none}
+  body.viewonly{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  body.viewonly header{padding:8px 0}
+  body.viewonly header h1{font-size:20px}
+  body.viewonly .tip{display:none!important}
+  body.viewonly .main{flex:1;min-height:0;max-width:none;width:100%;padding:10px 12px;gap:10px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch}
+  body.viewonly .colL,body.viewonly .colR{display:contents}
+  body.viewonly section.card{overflow-y:auto;min-height:0;height:100%}
+  body.viewonly #tableCard{display:flex;flex-direction:column;overflow:hidden}
+  body.viewonly #tableCard .mute{display:none}
+  body.viewonly .table{width:min(100%,calc(100dvh - 160px));margin:auto}
+  body.viewonly .dg{grid-template-columns:1fr}
 }
 </style>
 </main>
