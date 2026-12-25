@@ -50,6 +50,7 @@ header svg{width:52px;height:52px;flex:none}
       <button id="copyBtn">複製紀錄</button>
       <button id="expBtn">匯出</button>
       <button id="impBtn">匯入</button><input type="file" id="impFile" accept=".json,application/json" hidden>
+      <button id="modeBtn" style="display:none">純顯示</button>
       <button id="syncBtn">同步</button>
       <button id="resetBtn">新的一局</button>
     </div>
@@ -219,6 +220,12 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   #tableCard .mute{display:none}
   .table{width:min(100%,calc(100dvh - 150px));aspect-ratio:1;margin:auto}
   .dg{grid-template-columns:1fr}
+  #modeBtn{display:block!important}
+  body.viewonly .main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"table digest"}
+  body.viewonly #sessCard,body.viewonly #shCard,body.viewonly #exCard{display:none}
+  body.viewonly .bar>*:not(#modeBtn){display:none}
+  body.viewonly .center textarea,body.viewonly .center .btns{display:none}
+  body.viewonly .seat{pointer-events:none}
   button{min-height:38px}
   input,select,textarea{min-height:38px}
 }
@@ -771,6 +778,7 @@ document.addEventListener('click',e=>{
     if(!draft.id){draft.id='c'+Date.now();custom.push(draft)}else{const k=custom.findIndex(c=>c.id===draft.id);custom[k]=draft}
     const nid=draft.id;draft=null;S=fresh(nid);fitPlayers();return closeSheet()}
   if(d.tdel!==undefined){custom=custom.filter(c=>c.id!==draft.id);S.tplId=BUILT[0].id;draft=null;fitPlayers();return closeSheet()}
+  if(b.id==='modeBtn'){const on=document.body.classList.toggle('viewonly');try{localStorage.setItem('wolfnote-viewonly',on?'1':'')}catch(e){}b.textContent=on?'可編輯':'純顯示';return}
   if(b.id==='syncBtn')return openSyncSheet();
   if(d.sync){
     if(d.sync==='create'){syncCfg={enabled:true,code:genCode()};saveSyncCfg();initSync(true).then(()=>openSyncSheet());return}
@@ -835,6 +843,7 @@ function start(hot){
   if(hot&&hot.S){S=hot.S;if(hot.custom)custom=hot.custom}
   if(!S||!S.players)S=fresh(BUILT[0].id);
   fitPlayers();render();updUR();
+  try{if(localStorage.getItem('wolfnote-viewonly')){document.body.classList.add('viewonly');$('modeBtn').textContent='可編輯'}}catch(e){}
   if(syncCfg&&syncCfg.enabled)initSync(false);else syncStatus('同步未啟用 · 紀錄只存在這台裝置');
 }
 window.addEventListener('online',()=>{if(syncCfg&&syncCfg.enabled&&!syncReady)initSync(false)});
