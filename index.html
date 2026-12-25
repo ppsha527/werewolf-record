@@ -201,51 +201,16 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 </div>
 
 <style>
-/* 平板橫放：一屏全顯示，不用捲動整頁（各卡片內部可捲） */
+/* 平板橫放：初版頁面配置，只縮按鈕字＋純顯示切換 */
 @media (orientation:landscape) and (min-width:900px){
-  body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
-  header{padding:8px 0}
-  header .wrap{flex-wrap:nowrap;gap:10px;max-width:none}
-  header svg{width:30px;height:30px}
-  header h1{font-size:22px;flex:none}
-  .bar{width:auto;flex:1;flex-wrap:nowrap}
-  .bar select{flex:1 1 160px;min-height:38px}
-  .bar button{min-height:38px;padding:0 8px;white-space:nowrap;font-size:clamp(11px,1.35vw,14px)}
+  .bar button{font-size:clamp(11px,1.35vw,14px);padding:0 8px;white-space:nowrap}
   button{font-size:13px}
   .nums button,.sess button{font-size:13px;padding:0 4px}
-  .tip{display:none!important}
-  .main{flex:1;min-height:0;max-width:none;width:100%;padding:10px 12px;gap:10px;
-    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) minmax(0,1.15fr);
-    grid-template-areas:"table sess digest" "table sheriff exile"}
-  .colL,.colR{display:contents}
-  section.card{padding:10px 12px;overflow-y:auto;min-height:0}
-  #tableCard{grid-area:table;display:flex;flex-direction:column;overflow:hidden}
-  #sessCard{grid-area:sess}
-  #digestCard{grid-area:digest}
-  #shCard{grid-area:sheriff}
-  #exCard{grid-area:exile}
-  h2{font-size:16px;margin:0 0 6px}
-  #tableCard .mute{display:none}
-  .table{width:min(100%,calc(100dvh - 150px));aspect-ratio:1;margin:auto}
-  .dg{grid-template-columns:1fr}
-  .main>*{min-height:0;min-width:0;height:100%}
-  section.card{overflow-y:auto}
-  header h1{font-size:18px}
-  .bar{flex-wrap:wrap;row-gap:6px}
-  .bar select{flex:1 1 130px;font-size:13px}
-  #sessCard textarea{min-height:44px;height:52px}
-  .lab{font-size:13px}
-  .dg li{font-size:13px}
-  .dg h4{font-size:15px}
   #modeBtn{display:block!important}
-  body.viewonly .main{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"table digest"}
   body.viewonly #sessCard,body.viewonly #shCard,body.viewonly #exCard{display:none}
   body.viewonly .bar>*:not(#modeBtn){display:none}
   body.viewonly .center textarea,body.viewonly .center .btns{display:none}
   body.viewonly .seat{pointer-events:none}
-  button{min-height:38px}
-  input,select,textarea{min-height:38px}
 }
 </style>
 </main>
