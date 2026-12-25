@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>狼人殺記錄板</title>
+<meta name="claude:search" content="狼人殺（Werewolf / Mafia 類桌遊）的場邊記錄工具。可選擇或自訂版型，記錄每位玩家的發言順序、宣稱身分、自己的懷疑與出局狀態，記錄警長與放逐投票、技能資訊與每輪備註，紀錄可複製或匯出供賽後分析。深色夜晚風格，手機上點選操作。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8ecf2,#0f1320);--panel:light-dark(#ffffff,#181e30);--line:light-dark(#cfd6e2,#2a3350);--ink:light-dark(#141823,#ece6d8);--mute:light-dark(#5a6478,#9aa3b8);--moon:light-dark(#b07d0e,#f0c75e);--w:#d8453a;--g:light-dark(#b8860b,#e2b23c);--v:light-dark(#5d7490,#8fa3b8);--t:#a77bd6;--x:#2a9d8f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--moon);outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;width:100%}
+h2{font-size:20px;margin:0 0 12px;font-weight:900}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mute{color:var(--mute);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:light-dark(#1b2540,#0a0d17);color:#ece6d8;padding:20px 0 18px}
+header .wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font-size:clamp(28px,6vw,44px);line-height:1.05;margin:0;font-weight:900;flex:1 1 200px}
+header svg{width:52px;height:52px;flex:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;width:100%}
+.bar select{flex:1 1 220px;background:#232c47;border-color:#3a4566;color:#ece6d8}
+.bar button{background:#232c47;border-color:#3a4566;color:#ece6d8}
+.tip{width:100%;font-size:14px;color:#c9c2b2;margin:0}
+</style>
+<header>
+  <div class="wrap">
+    <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="20" fill="#f0c75e"/><circle cx="34" cy="20" r="18" fill="#1b2540" opacity=".0"/><circle cx="19" cy="20" r="3" fill="#d9ad45"/><circle cx="31" cy="32" r="4.5" fill="#d9ad45"/><circle cx="33" cy="18" r="2" fill="#d9ad45"/></svg>
+    <h1>狼人殺記錄板</h1>
+    <div class="bar">
+      <select id="tplSel" aria-label="版型"></select>
+      <select id="meSel" aria-label="我的號碼" style="flex:0 1 130px"></select>
+      <button id="tplEdit">編輯版型</button>
+      <button id="undoBtn" aria-label="上一步">↶ 上一步</button>
+      <button id="redoBtn" aria-label="下一步">下一步 ↷</button>
+      <button id="copyBtn">複製紀錄</button>
+      <button id="expBtn">匯出</button>
+      <button id="impBtn">匯入</button><input type="file" id="impFile" accept=".json,application/json" hidden>
+      <button id="syncBtn">同步</button>
+      <button id="resetBtn">新的一局</button>
+    </div>
+    <p class="tip" id="tplTip"></p>
+    <p class="tip" id="syncTip"></p>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-top:20px;padding-bottom:40px}
+.colL,.colR{display:contents}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}.colL,.colR{display:grid;gap:20px;align-content:start}}
+section.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.table{position:relative;width:100%;max-width:600px;margin:0 auto;aspect-ratio:1;container-type:inline-size}
+.table::before{content:"";position:absolute;inset:17%;border-radius:50%;background:light-dark(#c9a97a,#3a2c1c);box-shadow:inset 0 0 0 6px light-dark(#a9865a,#5a4429)}
+.seat{position:absolute;width:15.5cqw;height:15.5cqw;transform:translate(-50%,-50%);border-radius:22%;padding:0;display:grid;place-content:center;justify-items:center;gap:0;background:light-dark(#d3f0db,#163d22);border:3px solid #2fb350;min-height:0}
+.seat.dead{background:light-dark(#fbd5d2,#4a1714);border-color:#ff3b30}
+.seat.sel{outline:4px solid var(--moon);outline-offset:2px}
+.seat .num{font-size:clamp(18px,6cqw,34px);font-weight:900;line-height:1}
+.seat .nm{font-size:clamp(11px,2.6cqw,14px);max-width:14cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mute)}
+.seat .ord{position:absolute;bottom:-9px;right:-9px;min-width:24px;height:24px;border-radius:12px;background:var(--moon);color:#141823;font-size:13px;font-weight:900;display:grid;place-items:center;padding:0 5px}
+.seat .sf{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font-size:12px;font-weight:900;background:var(--moon);color:#141823;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.seat .sf.ex{background:var(--panel);color:var(--moon);border:1px solid var(--moon)}
+.seat .me{position:absolute;top:-9px;right:-9px;font-size:12px;font-weight:900;background:#3b82f6;color:#fff;border-radius:10px;padding:1px 6px}
+.seat.mine{box-shadow:0 0 0 3px #3b82f6}
+.seat .mts{display:flex;gap:2px;justify-content:center;margin-top:1px}
+.seat .mt{font-size:clamp(9px,2.3cqw,12px);line-height:1.15;padding:0 3px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
+.seat .mt.fill{color:#fff;border-color:transparent}
+.seat .mt.g{border-style:dashed;background:var(--panel)}
+.seat .cd{position:absolute;top:-9px;left:-9px;font-size:11px;font-weight:700;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 4px}
+.seat .lk{position:absolute;bottom:-9px;left:-9px;font-size:12px;line-height:1.2;background:#14532d;border:1px solid #7ee787;border-radius:8px;padding:1px 4px}
+.center{position:absolute;inset:25%;display:grid;align-content:center;gap:6px;text-align:center}
+.center .who{font-weight:900;font-size:clamp(16px,4.5cqw,22px);line-height:1.2}
+.center .sub{font-size:13px;color:light-dark(#3b2a14,#e6d3b3)}
+.center textarea{font-size:16px;min-height:0;height:clamp(64px,22cqw,130px);}
+.center.sd textarea{height:clamp(40px,13cqw,110px);padding:6px 8px;resize:none;background:light-dark(rgba(255,255,255,.85),rgba(0,0,0,.35));border-color:transparent}
+.center .tags{justify-content:center}
+.center .btns{justify-content:center;gap:6px;flex-wrap:nowrap}
+.center .btns button{min-height:38px;padding:0 10px;font-size:14px}
+.center.sd{gap:3px}.center.sd .btns button{min-height:32px;padding:0 8px;font-size:13px}.center.sd .who{font-size:clamp(14px,4cqw,20px)}.center.sd .sub{font-size:12px;line-height:1.2}
+.tags{display:flex;gap:4px;flex-wrap:wrap}
+.tag{font-size:13px;line-height:1;padding:5px 7px;border-radius:6px;border:1px solid currentColor;white-space:nowrap}
+.tag.fill{color:#fff;border-color:transparent}
+.c-w{color:var(--w)}.c-g{color:var(--g)}.c-v{color:var(--v)}.c-t{color:var(--t)}.c-x{color:var(--x)}.c-u{color:var(--mute)}
+.fill.c-w{background:var(--w)}.fill.c-g{background:var(--g)}.fill.c-v{background:var(--v)}.fill.c-t{background:var(--t)}.fill.c-x{background:var(--x)}.fill.c-u{background:var(--mute)}
+</style>
+<main class="wrap main">
+<div class="colL">
+<section class="card" style="order:1">
+  <h2>圓桌</h2>
+  <p class="mute" style="margin:-6px 0 12px">點座位選人，在桌子中間打這一輪的發言；金色箭頭是發言方向</p>
+  <div class="table" id="players"><div id="seats"></div><div class="center" id="center"></div></div>
+</section>
+
+<style>
+.seg{display:flex;gap:6px;margin-bottom:12px}
+.seg button.on{background:var(--moon);color:#141823;border-color:var(--moon);font-weight:700}
+.dg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.dg>div{background:var(--bg);border-radius:12px;padding:12px}
+.dg h4{margin:0 0 8px;font-size:17px;font-weight:900;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.dg ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dg li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:6px;font-size:15px}
+.dg li b{font-weight:700}
+.dg li span{overflow-wrap:anywhere}
+.dg .nn{color:var(--mute)}
+.dg>div.al{border:3px solid #2fb350;background:light-dark(#d3f0db,#163d22)}
+.dg>div.dd{border:3px solid #ff3b30;background:light-dark(#fbd5d2,#4a1714)}
+.dg li b.al,.dg li b.dd{border:2px solid #2fb350;border-radius:6px;padding:0 4px;justify-self:start}
+.dg li b.dd{border-color:#ff3b30}
+</style>
+
+<style>
+.rl{display:grid;gap:8px}
+</style>
+<style>
+.sh{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+
+.lab{font-weight:700;margin:0 0 6px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.nums button{padding:0 6px;font-weight:700}
+.nums button.on{background:var(--moon);color:#141823;border-color:var(--moon)}
+.nums button.x{opacity:.4}
+.vrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+.vrow label{display:grid;grid-template-columns:2.4em minmax(0,1fr);align-items:center;gap:4px;font-weight:700}
+.vrow select{min-width:0;width:100%}
+.vrow select{min-height:40px;padding:4px 6px}
+.vrow label.sh1{color:var(--moon)}
+.tally{display:grid;gap:4px;margin-top:6px}
+.tally div{display:grid;grid-template-columns:4.5em 3.5em minmax(0,1fr);gap:6px;align-items:center;font-size:15px}
+.tally .bar{height:10px;border-radius:5px;background:var(--moon)}
+.tag.sf{background:var(--moon);color:#141823;border-color:var(--moon)}
+</style>
+<section class="card" style="order:3" id="shCard">
+  <h2>警長投票</h2>
+  <div class="sh">
+    <div>
+      <div id="candBox" style="margin-bottom:14px"><p class="lab">上警人選 <span class="mute" style="font-weight:400">（點一下上警，再點一下退水，第三下取消）</span></p>
+      <div class="nums" id="cands" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:320px"></div></div>
+      <p class="lab">警長</p>
+      <p id="sherTxt" style="margin:0;font-size:20px;font-weight:900"></p>
+      <p class="mute" id="exSher" style="margin:6px 0 0"></p>
+    </div>
+    <div>
+      <div class="sess" id="shTabs"></div>
+      <div id="shBody"></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" style="order:4" id="exCard">
+  <h2 id="exTitle">放逐投票</h2>
+  <div class="sh">
+    <div id="guiBox"></div>
+    <div>
+      <div class="sess" id="vtabs"></div>
+      <div id="vbody"></div>
+    </div>
+  </div>
+</section>
+</div>
+<div class="colR">
+
+<style>
+.sess{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.sess button{flex:none}
+.sess button.on{background:var(--moon);color:#141823;border-color:var(--moon);font-weight:700}
+.empty{padding:16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
+</style>
+<section class="card" style="order:2">
+  <h2>發言順序</h2>
+  <div class="sess" id="sess"></div>
+  <div id="sessNote"></div>
+</section>
+
+<section class="card" style="order:5">
+  <h2>發言內容</h2>
+  <div class="seg"><button id="byS">依輪次</button><button id="byP">依玩家</button></div>
+  <div class="dg" id="digest"></div>
+</section>
+</div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(5,8,15,.6);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.ov.on{display:flex}
+.sheet{background:var(--panel);width:100%;max-width:560px;max-height:88vh;overflow-y:auto;border-radius:18px 18px 0 0;padding:18px 16px 28px;display:grid;gap:14px}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0;font-size:24px;font-weight:900;display:flex;justify-content:space-between;align-items:center}
+.sheet label{font-size:14px;color:var(--mute);display:grid;gap:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:40px;padding:0 12px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 70px 90px 44px;gap:6px}
+.row button{padding:0}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.pri{background:var(--moon);color:#141823;border-color:var(--moon);font-weight:700}
+</style>
+<div class="ov" id="ov"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script>
+{
+const BUILT=[{"id": "v2-00", "name": "狼王守衛", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["狼王", 1, "w"]], "tip": ""}, {"id": "v2-01", "name": "狼美騎", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["騎士", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["狼美人", 1, "w"]], "tip": ""}, {"id": "v2-02", "name": "石像鬼與守墓人", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守墓人", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["石像鬼", 1, "w"]], "tip": ""}, {"id": "v2-03", "name": "血月使徒與獵魔人", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["獵魔人", 1, "g"], ["白神", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["血月使徒", 1, "w"]], "tip": ""}, {"id": "v2-04", "name": "噩夢之影攝夢人", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["攝夢人", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["噩夢之影", 1, "w"]], "tip": ""}, {"id": "v2-05", "name": "永序之輪", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["定序王子", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["蝕時狼妃", 1, "w"]], "tip": ""}, {"id": "v2-06", "name": "迷霧鴉影", "roles": [["預言家", 1, "g"], ["煉金魔女", 1, "g"], ["攝夢人", 1, "g"], ["白神", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["狼鴉之爪", 1, "w"]], "tip": ""}, {"id": "v2-07", "name": "時波之亂", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["白晝學者", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["寂夜導師", 1, "w"]], "tip": ""}, {"id": "v2-08", "name": "覺醒之夜", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["覺醒愚者", 1, "g"], ["獵魔人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["夜之貴族", 1, "w"]], "tip": ""}, {"id": "v2-09", "name": "尋香識命", "roles": [["覺醒預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["尋香魅影", 1, "w"]], "tip": ""}, {"id": "v2-10", "name": "覺醒狼王", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["奇跡商人", 1, "g"], ["攝夢人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["覺醒狼王", 1, "w"]], "tip": ""}, {"id": "v2-11", "name": "鏡隱迷踪", "roles": [["魔鏡少女", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["覺醒隱狼", 1, "w"]], "tip": ""}, {"id": "v2-12", "name": "覺醒女巫", "roles": [["預言家", 1, "g"], ["覺醒女巫", 1, "g"], ["獵人", 1, "g"], ["守衛", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["覺醒狼王", 1, "w"]], "tip": ""}, {"id": "v2-13", "name": "暗夜星辰", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["覺醒獵人", 1, "g"], ["守衛", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["覺醒狼美人", 1, "w"]], "tip": ""}, {"id": "v2-14", "name": "覺醒石像鬼", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守墓人", 1, "g"], ["守衛", 1, "g"], ["獵人", 1, "g"], ["平民", 4, "v"], ["狼人", 2, "w"], ["覺醒石像鬼", 1, "w"]], "tip": ""}, {"id": "v2-15", "name": "覺醒孤獨少女", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["獵人", 1, "g"], ["攝夢人", 1, "g"], ["平民", 3, "v"], ["狼人", 4, "w"], ["覺醒孤獨少女", 1, "x"]], "tip": ""}, {"id": "v2-16", "name": "燈影預言家", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["守衛", 1, "g"], ["騎士", 1, "g"], ["平民", 3, "v"], ["燈影預言家", 1, "g"], ["狼人", 3, "w"], ["狼王", 1, "w"]], "tip": ""}, {"id": "v2-17", "name": "隱狼烏鴉", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["獵人", 1, "g"], ["烏鴉", 1, "g"], ["平民", 4, "v"], ["狼人", 3, "w"], ["隱狼", 1, "w"]], "tip": ""}, {"id": "v2-18", "name": "咒狐烏鴉", "roles": [["預言家", 1, "g"], ["女巫", 1, "g"], ["獵人", 1, "g"], ["烏鴉", 1, "g"], ["平民", 4, "v"], ["狼人", 2, "w"], ["狼王", 1, "w"], ["咒狐", 1, "t"]], "tip": ""}];
+const CAMP={g:'好人・神職',v:'好人・平民',w:'狼人陣營',t:'第三方',x:'可變陣營'};
+const KEY='wolfnote-v1',CKEY='wolfnote-custom-v1';
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S,custom=[],IMP=null;
+
+function fresh(tplId){
+  const t=tpl(tplId);const n=t.roles.reduce((a,r)=>a+(+r[1]||0),0);
+  return {tplId:t.id,players:Array.from({length:n},()=>({name:'',claim:'',guess:'',dead:false,note:''})),sessions:[{name:'警上發言',order:[]},{name:'第1天',order:[]}],cur:0,start:0,dir:1};
+}
+const STROKE={'石':5,'永':5,'平':5,'血':6,'守':6,'女':3,'巫':7,'咒':8,'奇':8,'定':8,'狐':8,'狼':10,'迷':10,'時':10,'烏':10,'通':11,'尋':12,'暗':13,'預':13,'噩':16,'燈':16,'隱':17,'獵':18,'騎':18,'鏡':19,'覺':20,'攝':21,'魔':21,'白':5,'夜':8,'寂':11,'蝕':15,'王':4,'人':2,'天':4,'月':4,'日':4};
+const STRCOL=new Intl.Collator('zh-Hant-u-co-stroke');
+function strokeCmp(a,b){const x=STROKE[a],y=STROKE[b];if(x!==undefined&&y!==undefined)return x-y;return STRCOL.compare(a||'',b||'')}
+function allT(){return BUILT.concat(custom).sort((a,b)=>strokeCmp((a.name||'')[0],(b.name||'')[0])||STRCOL.compare(a.name||'',b.name||''))}
+function tpl(id){return allT().find(t=>t.id===id)||BUILT[0]}
+function total(t){return t.roles.reduce((a,r)=>a+(+r[1]||0),0)}
+function ab2(n){return n==='狼人陣營'?'狼':n.length<=2?n:n.slice(0,2)}
+function campOf(name){if(name==='狼人陣營')return'w';if(name==='好人')return'g';const r=tpl(S.tplId).roles.find(r=>r[0]===name);return r?r[2]:'u'}
+const BASE_ROLES=['預言家','女巫','獵人','平民','狼人'];
+function specialRoles(t){return t.roles.map(r=>r[0]).filter(n=>!BASE_ROLES.includes(n))}
+function tplLabel(t){const sp=specialRoles(t);return t.name+(sp.length?'（'+sp.join('、')+'）':'')}
+let UNDO=[],REDO=[],CUR=null,lastPush=0;
+function persist(){try{localStorage.setItem(KEY,CUR);localStorage.setItem(CKEY,JSON.stringify(custom))}catch(e){}schedulePush()}
+const ser=()=>JSON.stringify(S,(k,v)=>k==='sel'?undefined:v);
+function save(){const now=ser();if(CUR===null){CUR=now;return persist()}if(now===CUR)return;
+  const t=Date.now(),ty=/^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName||'');if(!ty||t-lastPush>1500||!UNDO.length){UNDO.push(CUR);if(UNDO.length>200)UNDO.shift()}lastPush=t;REDO=[];CUR=now;persist();updUR()}
+function updUR(){const u=$('undoBtn'),r=$('redoBtn');if(u){u.disabled=!UNDO.length;u.style.opacity=UNDO.length?'':'.4'}if(r){r.disabled=!REDO.length;r.style.opacity=REDO.length?'':'.4'}}
+function stepTo(from,to){if(!from.length)return;to.push(CUR);CUR=from.pop();const sel=S.sel;S=JSON.parse(CUR);S.sel=sel;lastPush=0;$('ov').classList.remove('on');render();persist();updUR()}
+
+/* ---------- sync: phone/tablet via user's Firebase (opt-in, off by default) ---------- */
+const SKEY='wolfnote-sync-v1';
+const FB_CONFIG={apiKey:"AIzaSyAuFEK7xKTuSAN96SdPY3ph8v01IXdchoI",authDomain:"fgg1-b87d9.firebaseapp.com",projectId:"fgg1-b87d9",storageBucket:"fgg1-b87d9.firebasestorage.app",messagingSenderId:"317462580217",appId:"1:317462580217:web:4ebd650269287b26078b28"};
+let syncCfg=null;try{syncCfg=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){syncCfg=null}
+let fbDb=null,fbUid='',syncUnsub=null,syncReady=false,suppressPush=false,lastRev=0,lastWriter='',lastPushSig='',pushTimer=null,pendingRemote=null,lastInputAt=0,syncKey=null,syncDocId='',pendingJoin=null,adoptRemoteOnce=false;
+const te=new TextEncoder(),td=new TextDecoder();
+function syncStatus(msg){const el=$('syncTip');if(el)el.textContent=msg;const b=$('syncBtn');if(b)b.textContent=(syncCfg&&syncCfg.enabled)?'同步：開':'同步'}
+function saveSyncCfg(){try{syncCfg?localStorage.setItem(SKEY,JSON.stringify(syncCfg)):localStorage.removeItem(SKEY)}catch(e){}}
+function genCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const buf=new Uint8Array(20);crypto.getRandomValues(buf);let s='';buf.forEach(x=>s+=A[x%A.length]);return s.replace(/(.{4})(?=.)/g,'$1-')}
+function b64(buf){let s='';new Uint8Array(buf).forEach(x=>s+=String.fromCharCode(x));return btoa(s)}
+function ub64(s){const bin=atob(s);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function deriveSync(code){
+  if(window.crypto&&crypto.subtle){
+    const hash=await crypto.subtle.digest('SHA-256',te.encode('wolfnote-doc:'+code));
+    const docId=[...new Uint8Array(hash)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,48);
+    const km=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:te.encode('wolfnote-v1'),iterations:100000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    return {docId,key};
+  }
+  return {docId:'wb-'+code.replace(/[^A-Za-z0-9]/g,''),key:null};
+}
+async function packPayload(){
+  const plain=JSON.stringify({state:CUR,custom:JSON.stringify(custom)});
+  if(syncKey){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},syncKey,te.encode(plain));return {enc:b64(iv)+'.'+b64(ct),v:2}}
+  return {state:CUR,custom:JSON.stringify(custom),v:1};
+}
+async function unpackPayload(d){
+  if(d.v===2&&d.enc){if(!syncKey)throw new Error('no-key');const parts=d.enc.split('.');const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(parts[0])},syncKey,ub64(parts[1]));return JSON.parse(td.decode(pt))}
+  return {state:d.state,custom:d.custom};
+}
+function plainSig(){return (CUR||'')+'|'+JSON.stringify(custom)}
+async function pushNow(){
+  if(!syncReady||!fbDb||suppressPush)return;
+  const sig=plainSig();if(sig===lastPushSig)return;
+  const payload=await packPayload();
+  const rev=lastRev+1;
+  const data=Object.assign({},payload,{rev,updatedAt:Date.now(),writer:fbUid});
+  await fbDb.collection('werewolfBoards').doc(syncDocId).set(data);
+  lastRev=rev;lastWriter=fbUid;lastPushSig=sig;
+  syncStatus('同步已開啟 · 已同步 '+new Date().toLocaleTimeString('zh-TW',{hour12:false}));
+}
+function schedulePush(){if(!syncCfg||!syncCfg.enabled||suppressPush||!syncReady)return;clearTimeout(pushTimer);pushTimer=setTimeout(()=>{pushNow().catch(syncErr)},700)}
+function syncErr(e){syncReady=false;syncStatus('同步連不上（'+((e&&e.code==='permission-denied')?'Firestore 規則尚未開放 werewolfBoards，請先貼上規則':'網路或 Firebase 問題')+'）· 本機紀錄不受影響')}
+async function applyRemote(d,force){
+  let p;try{p=await unpackPayload(d)}catch(e){syncStatus('同步資料解不開（房間代碼可能不正確）· 本機紀錄不受影響');return}
+  if(!p||!p.state)return;
+  let ns;try{ns=JSON.parse(p.state)}catch(e){return}
+  if(!ns||!ns.players)return;
+  const typing=/^(TEXTAREA|INPUT)$/.test((document.activeElement&&document.activeElement.tagName)||'')&&Date.now()-lastInputAt<1500;
+  if(!force&&(typing||$('ov').classList.contains('on'))){pendingRemote=d;setTimeout(()=>{if(pendingRemote&&!$('ov').classList.contains('on')){const q=pendingRemote;pendingRemote=null;applyRemote(q)}},1600);return}
+  suppressPush=true;
+  if(CUR&&CUR!==p.state){UNDO.push(CUR);if(UNDO.length>200)UNDO.shift();REDO=[]}
+  const sel=S.sel;S=ns;S.sel=sel;
+  try{custom=JSON.parse(p.custom||'[]')}catch(e){}
+  CUR=null;fitPlayers();render();persist();updUR();
+  suppressPush=false;lastPushSig=plainSig();
+  syncStatus('同步已開啟 · 已收到另一台的更新 '+new Date().toLocaleTimeString('zh-TW',{hour12:false}));
+}
+async function fbInit(){
+  if(typeof firebase==='undefined')throw new Error('no-firebase');
+  if(!firebase.apps.length)firebase.initializeApp(FB_CONFIG);
+  fbDb=firebase.firestore();
+  const cred=await firebase.auth().signInAnonymously();fbUid=cred.user.uid;
+}
+async function initSync(createIfMissing){
+  if(!syncCfg||!syncCfg.enabled)return;
+  try{
+    syncStatus('同步連線中…');
+    await fbInit();
+    const dd=await deriveSync(syncCfg.code);syncDocId=dd.docId;syncKey=dd.key;
+    const ref=fbDb.collection('werewolfBoards').doc(syncDocId);
+    const snap=await ref.get();
+    if(!snap.exists){
+      if(createIfMissing){syncReady=true;lastRev=0;lastWriter='';lastPushSig='';await pushNow()}
+      else{syncStatus('找不到這個房間代碼 · 本機紀錄不受影響');return}
+    }else{
+      const d=snap.data();lastRev=d.rev||0;lastWriter=d.writer||'';syncReady=true;
+      if(d.writer!==fbUid){const f=adoptRemoteOnce;adoptRemoteOnce=false;applyRemote(d,f)}
+    }
+    if(syncUnsub)syncUnsub();
+    syncUnsub=ref.onSnapshot(sn=>{if(!sn.exists)return;const d=sn.data();if(d.writer===fbUid){lastRev=Math.max(lastRev,d.rev||0);return}if((d.rev||0)>lastRev||((d.rev||0)===lastRev&&(d.writer||'')>lastWriter)){lastRev=d.rev||0;lastWriter=d.writer||'';applyRemote(d)}},syncErr);
+    if(syncReady)syncStatus('同步已開啟 · 房間代碼 '+syncCfg.code+(syncKey?'（加密傳輸）':'（明文傳輸）'));
+  }catch(e){syncErr(e)}
+}
+function disableSync(clearCode){
+  if(syncUnsub){syncUnsub();syncUnsub=null}
+  syncReady=false;lastPushSig='';
+  if(clearCode)syncCfg=null;else if(syncCfg)syncCfg.enabled=false;
+  saveSyncCfg();syncStatus('同步未啟用 · 紀錄只存在這台裝置');
+}
+async function joinSync(code){
+  code=code.trim().toUpperCase();if(!code)return;
+  try{
+    syncStatus('同步連線中…');await fbInit();
+    const dd=await deriveSync(code);
+    const snap=await fbDb.collection('werewolfBoards').doc(dd.docId).get();
+    if(snap.exists){
+      pendingJoin={code};
+      openSheet(`<h3>加入同步房間</h3><p style="margin:0">找到房間 <b>${esc(code)}</b>。加入後會用雲端上的紀錄覆蓋這台裝置目前的紀錄（之後兩台會即時同步），確定嗎？</p><div class="btns"><button class="pri" data-sync="joinok">確定加入並覆蓋</button><button data-close>取消</button></div>`);
+    }else{
+      syncCfg={enabled:true,code};saveSyncCfg();await initSync(true);openSyncSheet();
+    }
+  }catch(e){syncErr(e);openSyncSheet()}
+}
+function openSyncSheet(){
+  const on=syncCfg&&syncCfg.enabled;
+  const encNote=syncKey?'資料會先在這台裝置加密（AES-GCM，鑰匙由房間代碼推導）才上傳，你的 Firebase 上只看得到密文。':'';
+  openSheet(`<h3>手機 ⇄ 平板同步<button data-close>完成</button></h3>
+   ${on?`<p style="margin:0">目前狀態：<b>${esc($('syncTip').textContent||'')}</b></p>
+   <label>房間代碼（在另一台裝置輸入同一組）<input readonly value="${esc(syncCfg.code)}" onclick="this.select()"></label>
+   <div class="btns"><button data-sync="copycode">複製代碼</button><button data-sync="retry">重新連線</button></div>
+   <p class="mute" style="margin:0">代碼就是鑰匙：知道代碼的人可以讀寫這份紀錄，不要傳給別人。${encNote}同步只存在你自己的 Firebase 專案（fgg1-b87d9），不會傳給其他人。</p>
+   <div class="btns"><button data-sync="off">停用同步（只留本機）</button><button data-sync="delcloud" style="color:#ff3b30;border-color:#ff3b30">刪除雲端紀錄</button></div>`
+   :`<p style="margin:0">開啟後，手機打字、平板會即時顯示（反過來也可以）。資料存在你自己的 Firebase 專案，房間代碼是唯一的鑰匙。</p>
+   <p class="mute" style="margin:0">第一次使用前，需要先在 Firebase 主控台貼上一段 Firestore 規則（步驟我已另外給你，大約 2 分鐘）。還沒貼規則就開啟，會顯示「規則尚未開放」，本機紀錄不會受影響。</p>
+   <div class="btns"><button class="pri" data-sync="create">建立同步房間</button></div>
+   <label>或加入另一台已建立的房間<input id="syncCodeIn" placeholder="例：ABCD-EFGH-JKMN-PQRS-TUVW" autocapitalize="characters"></label>
+   <div class="btns"><button data-sync="join">加入房間</button></div>`}`);
+}
+
+function fitPlayers(){S.wd=S.wd||[];S.badgeLog=S.badgeLog||[];S.me=(S.me>=0&&S.me<total(tpl(S.tplId)))?S.me:-1;S.sel=(S.sel>=0&&S.sel<total(tpl(S.tplId)))?S.sel:0;S.cands=S.cands||[];S.sheriff=S.sheriff??-1;S.ex=S.ex||[];S.votes=S.votes||[];S.vcur=S.vcur||0;const n=total(tpl(S.tplId));while(S.players.length<n)S.players.push({name:'',claim:'',guess:'',dead:false,note:''});S.players.length=n;if(!S.sessions||!S.sessions.length)S.sessions=[{name:'警上發言',order:[]},{name:'第1天',order:[]}];S.cur=Math.min(Math.max(0,S.cur||0),S.sessions.length-1);S.sessions.forEach(s=>{s.order=(s.order||[]).filter(o=>o.p<n);s.note=s.note||''});S.cands=S.cands.filter(i=>i<n);S.wd=S.wd.filter(i=>i<n);S.ex=S.ex.filter(i=>i<n);if(S.sheriff>=n)S.sheriff=-1;S.votes.forEach(v=>{v.v=v.v||{};Object.keys(v.v).forEach(k=>{if(+k>=n||v.v[k]>=n)delete v.v[k]})});S.players.forEach(p=>{p.flow=(p.flow||[]).filter(x=>x<n);if(p.ab)Object.keys(p.ab).forEach(k=>{const v=p.ab[k];if(Array.isArray(v))p.ab[k]=v.filter(x=>(typeof x==='number'?x:x.t)<n);else if(typeof v==='number'&&v>=n)p.ab[k]=-1})});if(S.start>=n)S.start=0}
+
+/* ---------- render ---------- */
+function render(){renderHead();renderPlayers();renderSpeech();renderDigest();renderVote();save()}
+function sherOf(v){return v.sher!==undefined?v.sher:S.sheriff}
+function votersOf(v){const P=S.players;const base=v.voters||P.map((p,i)=>i).filter(i=>!P[i].dead&&!(v.sh&&!v.pk&&S.cands.includes(i))&&!(v.pk||[]).includes(i));return v.done?base:base.filter(i=>!P[i].dead)}
+function wOf(v){const sh=sherOf(v);return i=>(!v.sh&&sh===i)?1.5:1}
+function tally(v){const w=wOf(v),t={};votersOf(v).forEach(i=>{const x=v.v[i];if(x>=0)t[x]=(t[x]||0)+w(i)});return t}
+function calc(v){const t=tally(v),mx=Math.max(0,...Object.values(t)),top=Object.keys(t).filter(k=>t[k]===mx).map(Number);return mx>0?(top.length===1?{win:top[0]}:{tie:top}):null}
+function guiOf(s){if(!s)return[];if(!Array.isArray(s.gui))s.gui=s.gui>=0?[s.gui]:[];return s.gui}
+function checkSwallow(){const sw=S.players.filter(q=>q.boom&&/警上/.test(q.boom)).length>=2;if(sw&&!S.swallowed)S.sheriff=-1;S.swallowed=sw}
+function shSes(){return S.sessions.find(x=>/警上/.test(x.name))}
+function ensureVote(ses,sh){
+  if(ses&&!S.votes.some(v=>v.ses===ses.name&&!v.pk&&!!v.sh===sh))S.votes.push({name:sh?'警長投票':ses.name+' 放逐',sh,ses:ses.name,v:{}});
+}
+function confirmVote(v){
+  const P=S.players,res=calc(v);let badge=-1;
+  v.voters=votersOf(v);if(v.sher===undefined)v.sher=S.sheriff;v.done=true;v.res=res;
+  if(res&&res.win!==undefined){
+    if(v.sh){if(!S.swallowed){S.sheriff=res.win;S.torn=false;S.badgeLog.push({from:-1,to:res.win,ses:v.ses})}}
+    else{const p=P[res.win];if(!p.dead){p.dead=true;p.exiled=v.name;if(S.sheriff===res.win)badge=res.win}}
+    v.app=res.win}
+  if(res&&res.tie&&v.pk&&v.sh&&!S.swallowed&&!S.badgeLog.some(b=>b.to===-2&&b.ses===v.ses))S.badgeLog.push({from:-1,to:-2,ses:v.ses});
+  if(res&&res.tie&&!v.pk){
+    const pk=res.tie;S.votes.push({name:(v.sh?'警長':v.ses+' 放逐')+' PK',sh:v.sh,pk,ses:v.ses,sher:v.sher,voters:P.map((p,i)=>i).filter(i=>!P[i].dead&&!pk.includes(i)),v:{},from:v.name});
+    if(v.sh)S.vcurSh=S.votes.length-1;else S.vcur=S.votes.length-1}
+  return badge;
+}
+function undoVote(v){
+  const P=S.players;
+  if(v.app!==undefined){if(v.sh){if(S.sheriff===v.app)S.sheriff=-1;const bi=S.badgeLog.map((b,k)=>k).filter(k=>S.badgeLog[k].from<0&&S.badgeLog[k].to===v.app&&S.badgeLog[k].ses===v.ses).pop();if(bi!==undefined)S.badgeLog.splice(bi,1)}else{const p=P[v.app];if(p&&p.exiled===v.name){p.dead=false;p.exiled=''}}delete v.app}
+  S.badgeLog=S.badgeLog.filter(b=>!(b.to===-2&&b.ses===v.ses));
+  S.votes=S.votes.filter(x=>x.from!==v.name||x.ses!==v.ses);
+  v.done=false;delete v.res;if(!v.pk){delete v.voters;delete v.sher}
+  if(v.sh)S.vcurSh=S.votes.indexOf(v);else S.vcur=S.votes.indexOf(v);
+}
+function voteResultText(v){
+  const n=i=>i+1+'號';
+  if(!v.done)return '（未確認）';
+  const r=v.res;
+  if(!r)return '全部棄票，沒有結果';
+  if(r.win!==undefined)return v.sh?(S.swallowed?`${n(r.win)}最高票，警徽被吞`:`當選警長：${n(r.win)}`):`放逐出局：${n(r.win)}`;
+  return v.pk?`再次平票（${r.tie.map(n).join('、')}）：${v.sh?'警徽流失':'無人出局'}`:`平票：${r.tie.map(n).join('、')}，進入PK`;
+}
+function voteTallyText(v){
+  const t=tally(v),ab=votersOf(v).filter(i=>v.v[i]<0).length;
+  const parts=Object.entries(t).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`${+k+1}號 ${c}票`);
+  if(ab)parts.push(`棄票 ${ab}`);
+  return parts.join('、')||'尚無投票';
+}
+function voteLineText(v){
+  const vs=votersOf(v);
+  const parts=vs.filter(i=>v.v[i]!==undefined||v.done).map(i=>`${i+1}號→${v.v[i]===undefined||v.v[i]<0?'棄票':v.v[i]+1+'號'}`);
+  return `〔${v.name}〕${voteTallyText(v)} → ${voteResultText(v)}${parts.length?'\n'+parts.join('、'):''}`;
+}
+function buildCopyText(){
+  const t=tpl(S.tplId);
+  let txt=`【版型：${t.name}】配置：${t.roles.map(r=>r[0]+(r[1]>1?'×'+r[1]:'')).join('、')}${S.me>=0?`\n我是：${S.me+1}號`:''}\n`;
+  txt+=S.players.map((p,i)=>`${i+1}號${S.me===i?'（我）':''}${p.name?' '+p.name:''}${p.boom?`（於「${p.boom}」自爆）`:p.dead?'（出局）':''}｜宣稱：${p.claim||'—'}｜懷疑：${p.guess||'—'}${abSummary(p).map(([l,x])=>'｜'+l+'：'+x).join('')}${incomingOf(i).map(x=>'｜'+x.text).join('')}${p.note?'｜'+p.note:''}`).join('\n');
+  txt+=`\n\n上警：${S.cands.map(i=>i+1+'號'+(S.wd.includes(i)?'(退水)':'')).join('、')||'—'}｜警長：${S.sheriff>=0?S.sheriff+1+'號':'—'}${S.ex.length?'｜前警長：'+S.ex.map(i=>i+1+'號').join('、'):''}`;
+  if(S.swallowed)txt+='\n警徽被吞（雙爆）';
+  if(S.badgeLog&&S.badgeLog.length)txt+='\n警徽：'+S.badgeLog.map(b=>b.to===-2?`警徽流失（${b.ses}）`:b.from<0?`${b.to+1}號當選（${b.ses}）`:b.to<0?`${b.from+1}號撕警徽（${b.ses}）`:`${b.from+1}號→${b.to+1}號（${b.ses}）`).join('；');
+  S.sessions.forEach(s=>{
+    const sv=S.votes.filter(v=>v.ses===s.name),g=guiOf(s);
+    if(!s.order.length&&!sv.length&&!(s.note&&s.note.trim()))return;
+    txt+=`\n\n〔${s.name}〕`;
+    if(s.order.length)txt+='\n'+s.order.map((o,k)=>`${k+1}. ${o.p+1}號${o.note?'：'+o.note:''}`).join('\n');
+    if(g.length)txt+=`\n警長${g.length>1?'分票':'歸票'}：${g.map(j=>j+1+'號').join('／')}`;
+    sv.forEach(v=>{txt+='\n'+voteLineText(v)});
+    if(s.note&&s.note.trim())txt+=`\n備註：${s.note}`;
+  });
+  return txt;
+}
+function resultLine(v,vi,voters,ed){
+  const n=i=>i+1+'號';
+  if(!v.done){
+    const left=voters.filter(i=>!(v.v[i]>=-1)).length,r=calc(v);
+    const pre=!r?'還沒有人得票':r.win!==undefined?`目前最高：${n(r.win)}`:`目前平票：${r.tie.map(n).join('、')}`;
+    return `<p style="margin:10px 0 0;font-weight:700">${pre}${left&&ed?`（還有 ${left} 人未選，確認時算棄票）`:''}</p>${ed?`<div class="btns" style="margin-top:8px"><button class="pri" data-vok="${vi}">確認結果</button></div>`:''}`;
+  }
+  const r=v.res;let h;
+  if(!r)h='全部棄票，沒有結果。';
+  else if(r.win!==undefined)h=v.sh?(S.swallowed?`${n(r.win)} 最高票，但警徽已被吞`:`🏅 當選警長：${n(r.win)}`):`放逐出局：${n(r.win)}`;
+  else h=v.pk?`再次平票（${r.tie.map(n).join('、')}）：${v.sh?'警徽流失，沒有警長':'無人出局'}`:`平票：${r.tie.map(n).join('、')} → 進入 PK 投票`;
+  return `<p style="margin:10px 0 0;font-weight:900;font-size:18px">${h}</p>${ed?`<div class="btns" style="margin-top:8px"><button data-vundo="${vi}">取消確認</button></div>`:''}`;
+}
+function drawVote(vi,ed){
+  const P=S.players,n=i=>`${i+1}號`,v=S.votes[vi];
+  const voters=votersOf(v),sh=sherOf(v),w=wOf(v);
+  const tg=v.pk?v.pk.filter(j=>v.done||!P[j].dead):P.map((p,j)=>j).filter(j=>v.sh?S.cands.includes(j)&&!S.wd.includes(j)&&!P[j].dead:!P[j].dead);
+  const tgset=new Set(tg);
+  const opts=sel=>`<option value="">—</option><option value="-1"${sel===-1?' selected':''}>棄票</option>`+P.map((p,j)=>`<option value="${j}"${sel===j?' selected':''}${tgset.has(j)?'':' disabled'}>${j+1}號</option>`).join('');
+  const t={};voters.forEach(i=>{const x=v.v[i];if(x!==undefined&&x!==null)(t[x]=t[x]||[]).push(i)});
+  const rows=Object.entries(t).map(([k,a])=>[+k,a,a.reduce((s,i)=>s+w(i),0)]).sort((a,b)=>(a[0]<0)-(b[0]<0)||b[2]-a[2]);
+  const mx=Math.max(1,...rows.map(r=>r[2]));
+  return `<p class="lab">${esc(v.name)}</p>
+   ${v.sh&&!v.pk&&!S.cands.length&&ed?'<p class="mute">先在左邊點選上警人選。</p>':''}
+   <div class="vrow">${P.map((p,i)=>{const ok=voters.includes(i);return `<label class="${!v.sh&&sh===i?'sh1':''}"${ok?'':' style="opacity:.35"'}>${i+1}${!v.sh&&sh===i?'★':''}<select data-vote="${i}" data-vi="${vi}" aria-label="${i+1}號投給"${v.done||!ed||!ok?' disabled':''}>${opts(v.v[i])}</select></label>`}).join('')}</div>
+   <div class="tally">${rows.map(([k,a,c])=>`<div><b>${k<0?'棄票':n(k)}${!v.sh&&k>=0&&guiOf(S.sessions.find(x=>x.name===v.ses)).includes(k)?' 歸':''}</b><span>${c}票</span><span><span class="bar" style="display:block;width:${c/mx*100}%"></span><span class="mute">${a.map(i=>i+1).join('、')}</span></span></div>`).join('')}</div>
+   ${resultLine(v,vi,voters,ed)}
+   ${v.pk?`<p class="mute">PK：${v.pk.map(n).join('、')} 不能投票，其他人只能投 PK 的人。</p>`:v.sh?'<p class="mute">上警的人不能投票，已自動排除。</p>':'<p class="mute">★ 為警長，算 1.5 票。</p>'}`;
+}
+function tabs(list,cur,attr){return list.length>1?list.map(i=>`<button data-${attr}="${i}" class="${i===cur?'on':''}">${esc(S.votes[i].name)}</button>`).join(''):''}
+function renderVote(){
+  const P=S.players,n=i=>`${i+1}號`,cs=S.sessions[S.cur],isSh=/警上/.test(cs.name),ss=shSes();
+  ensureVote(ss,true);
+  // sheriff section
+  $('shCard').hidden=!isSh;
+  $('cands').innerHTML=P.map((p,i)=>{const w=S.wd.includes(i),st=p.dead?'opacity:.35':w?'border-style:dashed;color:var(--mute)':'';return `<button data-cand="${i}" class="${S.cands.includes(i)&&!w?'on':''}"${st?` style="${st}"`:''}${isSh&&!p.dead?'':' disabled'}>${i+1}${w?'<small style="display:block;font-size:11px;line-height:1">退水</small>':''}</button>`}).join('');
+  $('sherTxt').textContent=S.sheriff>=0?n(S.sheriff)+(P[S.sheriff].name?' '+P[S.sheriff].name:''):'（無）';
+  $('exSher').textContent=(S.swallowed?'警徽被吞（雙爆）。':'')+(S.torn?'警徽已撕。':'')+(S.ex.length?'前警長：'+S.ex.map(n).join('、'):'');
+  const shv=S.votes.map((v,i)=>i).filter(i=>ss&&S.votes[i].ses===ss.name&&S.votes[i].sh);
+  if(!shv.includes(S.vcurSh))S.vcurSh=shv.length?shv[shv.length-1]:-1;
+  $('shTabs').innerHTML=tabs(shv,S.vcurSh,'vts');
+  $('shBody').innerHTML=S.vcurSh>=0?drawVote(S.vcurSh,isSh):'';
+  // exile section
+  $('exCard').hidden=isSh;
+  if(isSh)return;
+  ensureVote(cs,false);
+  $('exTitle').textContent=cs.name+' 放逐投票';
+  const g=guiOf(cs),hasSh=S.sheriff>=0;
+  $('guiBox').innerHTML=!hasSh?'':`<p class="lab">警長歸票 <span class="mute" style="font-weight:400">（點多個＝分票）</span></p><div class="nums" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:320px">${P.map((p,j)=>`<button data-gui="${j}" class="${g.includes(j)?'on':''}"${p.dead?' disabled style="opacity:.35"':''}>${j+1}</button>`).join('')}</div><p style="margin:6px 0 14px;font-weight:700">${g.length?(g.length>1?'分票：':'歸票：')+g.map(j=>j+1+'號').join('／'):'<span class="mute">未歸票</span>'}</p>`;
+  const exv=S.votes.map((v,i)=>i).filter(i=>S.votes[i].ses===cs.name&&!S.votes[i].sh);
+  if(!exv.includes(S.vcur))S.vcur=exv.length?exv[exv.length-1]:-1;
+  $('vtabs').innerHTML=tabs(exv,S.vcur,'vt');
+  $('vbody').innerHTML=S.vcur>=0?drawVote(S.vcur,true):'';
+}
+function genOrder(start,dir,last){
+  const P=S.players,n=P.length,ses=S.sessions[S.cur],old=ses.order,out=[];
+  for(let k=0;k<n;k++){const i=((start+dir*k)%n+n)%n;if(!P[i].dead&&i!==last)out.push({p:i,note:(old.find(o=>o.p===i)||{}).note||''})}
+  if(last>=0&&!P[last].dead)out.push({p:last,note:(old.find(o=>o.p===last)||{}).note||''});
+  old.forEach(o=>{if(o.note.trim()&&!out.some(x=>x.p===o.p))out.push(o)});
+  ses.order=out;
+}
+function renderDigest(){
+  const P=S.players,m=S.dmode||'s';
+  $('byS').className=m==='s'?'on':'';$('byP').className=m==='p'?'on':'';
+  const line=(k,t,c,cl)=>`<li><b${c?` class="${c}"`:''}>${k}</b><span${t?'':' class="nn"'}>${cl?tagFor(cl,false)+' ':''}${t?esc(t):'（未記）'}</span></li>`;
+  let h='';
+  if(m==='s'){
+    h=S.sessions.filter(s=>s.order.some(o=>o.note.trim())||guiOf(s).length||(s.note&&s.note.trim())||S.votes.some(v=>v.ses===s.name)).map(s=>`<div><h4>${esc(s.name)}${guiOf(s).length?` <span class="tag sf">${guiOf(s).length>1?'警長分票':'警長歸票'} ${guiOf(s).map(j=>j+1+'號').join('／')}</span>`:''}</h4><ul>${s.order.filter(o=>o.note.trim()).map((o,k)=>line(`${o.p+1}號`,o.note,P[o.p].dead?'dd':'al',P[o.p].claim)).join('')}${S.votes.filter(v=>v.ses===s.name).map(v=>line('票型',`${v.name}：${voteTallyText(v)} → ${voteResultText(v)}`)).join('')}${s.note&&s.note.trim()?line('備註',s.note):''}</ul></div>`).join('');
+  }else{
+    h=P.map((p,i)=>{const rows=S.sessions.flatMap(s=>s.order.filter(o=>o.p===i&&o.note.trim()).map(o=>line(esc(s.name),o.note)));
+      const vrows=S.votes.filter(v=>v.v[i]!==undefined).map(v=>line('投票',`${v.name} → ${v.v[i]<0?'棄票':v.v[i]+1+'號'}`));
+      const irows=incomingOf(i).map(x=>line('互動',x.text));
+      if(!rows.length&&!vrows.length&&!irows.length&&!p.note&&!p.claim)return'';
+      return `<div class="${p.dead?'dd':'al'}"><h4>${i+1}號${p.name?' '+esc(p.name):''}${p.claim?tagFor(p.claim,false):''}${p.guess?tagFor(p.guess,true):''}</h4><ul>${rows.join('')}${vrows.join('')}${abSummary(p).map(([l,t])=>line(l,t)).join('')}${irows.join('')}${p.note?line('筆記',p.note):''}</ul></div>`}).join('');
+  }
+  $('digest').innerHTML=h||'<div class="empty">還沒有發言紀錄。點圓桌上的座位，在桌子中間打字就會整理到這裡。</div>';
+}
+function renderHead(){
+  const t=tpl(S.tplId);
+  $('tplSel').innerHTML=allT().map(x=>`<option value="${esc(x.id)}"${x.id===t.id?' selected':''}>${esc(tplLabel(x))}${x.id.startsWith('c')?' ・自訂':''}</option>`).join('');
+  $('meSel').innerHTML=`<option value="-1">我是…號</option>`+S.players.map((p,i)=>`<option value="${i}"${S.me===i?' selected':''}>我是 ${i+1} 號</option>`).join('');
+  const grp=c=>t.roles.filter(r=>c.includes(r[2])).map(r=>r[0]+(r[1]>1?'×'+r[1]:'')).join('、');$('tplTip').textContent=[['好人','gv'],['狼人','w'],['第三方','t'],['可變陣營','x']].map(([l,c])=>grp(c)&&l+'：'+grp(c)).filter(Boolean).join('　｜　')+(t.tip?'　｜　'+t.tip:'');
+}
+function tagFor(text,dashed){const c=campOf(text);return `<span class="tag ${dashed?'':'fill '}c-${c}"${dashed?' style="border-style:dashed"':''}>${esc(text)}</span>`}
+function renderPlayers(){renderSeats();renderCenter()}
+function arrowSVG(){
+  const ses=S.sessions[S.cur],dir=ses.side,n=S.players.length;
+  if(!dir)return'';
+  let st,from;
+  if(ses.first>=0){st=ses.first;from=((st-dir)%n+n)%n}else{from=ses.sideFrom??S.sheriff;if(from<0)return'';st=from;for(let c=0;c<n;c++){st=((st+dir)%n+n)%n;if(!S.players[st].dead)break}}
+  if(!dir||from<0)return'';
+  const R=30,ang=i=>(-90+i*360/n)*Math.PI/180,pt=i=>[50+R*Math.cos(ang(i)),50+R*Math.sin(ang(i))];
+  const span=(((from-st)*dir)%n+n)%n*360/n,[x1,y1]=pt(st),[x2,y2]=pt(from);
+  return `<svg viewBox="0 0 100 100" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1" aria-label="${dir>0?'順時鐘':'逆時鐘'}發言"><defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#f0c75e"/></marker></defs>
+    <path d="M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 ${span>180?1:0} ${dir>0?1:0} ${x2.toFixed(2)} ${y2.toFixed(2)}" fill="none" stroke="#f0c75e" stroke-width="1.6" stroke-linecap="round" marker-end="url(#ah)" opacity=".95"/>
+    <circle cx="${x1.toFixed(2)}" cy="${y1.toFixed(2)}" r="1.8" fill="#f0c75e"/>
+</svg>`;
+}
+function renderSeats(){
+  const ord=S.sessions[S.cur]?.order||[],n=S.players.length,R=41;
+  $('seats').innerHTML=arrowSVG()+S.players.map((p,i)=>{
+    const a=-Math.PI/2+i*2*Math.PI/n,pos=ord.findIndex(o=>o.p===i);
+    return `<button class="seat${S.me===i?' mine':''}${p.dead?' dead':''}${S.sel===i?' sel':''}" data-seat="${i}" style="left:${50+R*Math.cos(a)}%;top:${50+R*Math.sin(a)}%" aria-label="${i+1}號">
+      ${S.me===i?'<span class="me">我</span>':''}${incomingOf(i).some(x=>x.lucky)?'<span class="lk" title="幸運兒">🍀</span>':''}${pos>=0?`<span class="ord">${pos+1}</span>`:''}${p.boom?'<span class="cd" style="color:#ff3b30;border-color:#ff3b30">自爆</span>':S.wd.includes(i)?'<span class="cd">退水</span>':S.cands.includes(i)?'<span class="cd">上警</span>':''}
+      <span class="num">${i+1}</span>${p.claim||p.guess?`<span class="mts">${p.claim?`<span class="mt fill c-${campOf(p.claim)}">${esc(ab2(p.claim))}</span>`:''}${p.guess?`<span class="mt g c-${campOf(p.guess)}">${esc(ab2(p.guess))}</span>`:''}</span>`:`<span class="nm">${esc(p.name)}</span>`}
+      ${S.sheriff===i?'<span class="sf">警長</span>':S.ex.includes(i)?'<span class="sf ex">前警長</span>':''}
+    </button>`}).join('');
+}
+function sideBtns(i){
+  const P=S.players,n=P.length,ses=S.sessions[S.cur];
+  const shMode=S.sheriff>=0&&!S.swallowed&&!/警上/.test(ses.name);
+  const nb=d=>{let j=S.sheriff;for(let c=0;c<n;c++){j=((j+d)%n+n)%n;if(!P[j].dead)return j}return S.sheriff};
+  if(ses.side){
+    const can=shMode?i===S.sheriff:i===ses.first;
+    if(!can)return'';
+    return `<div class="sub">發言順序已定，可重選方向或清除順序（已打的發言會保留）</div><div class="btns" style="flex-wrap:nowrap"><button data-reside="-1">↺ 逆時鐘</button><button data-reside="1">順時鐘 ↻</button><button data-clearord>清除順序</button></div>`;
+  }
+  if(!shMode){if(P[i].dead)return'';return `<div class="sub">由 ${i+1} 號首位發言</div><div class="btns" style="flex-wrap:nowrap"><button data-first="-1" class="${ses.first===i&&ses.side===-1?'pri':''}">↺ 逆時鐘</button><button data-first="1" class="${ses.first===i&&ses.side===1?'pri':''}">順時鐘 ↻</button></div>`}
+  if(i!==S.sheriff)return'';
+  return `<div class="sub">從哪邊開始發言</div><div class="btns" style="flex-wrap:nowrap"><button data-side="-1" class="${ses.side===-1?'pri':''}" aria-label="從${nb(-1)+1}號開始，逆時鐘">↺ ${nb(-1)+1}號</button><button data-side="1" class="${ses.side===1?'pri':''}" aria-label="從${nb(1)+1}號開始，順時鐘">${nb(1)+1}號 ↻</button></div>`;
+}
+function renderCenter(){$('center').classList.toggle('sd',!!sideBtns(S.sel));
+  const i=S.sel,p=S.players[i],ord=S.sessions[S.cur].order,pos=ord.findIndex(o=>o.p===i),ses=S.sessions[S.cur].name;
+  $('center').innerHTML=`<div class="who">${i+1}號${p.name?' '+esc(p.name):''}</div>
+    <div class="sub">${esc(ses)}${pos>=0?` · 第${pos+1}位發言`:''}</div>
+    ${abSummary(p).map(([l,t])=>`<div class="sub">${l}：${t}</div>`).join('')}
+    ${incomingOf(i).map(x=>`<div class="sub">${x.text}</div>`).join('')}
+    ${p.claim||p.guess?`<div class="tags">${p.claim?tagFor(p.claim,false):''}${p.guess?tagFor(p.guess,true):''}</div>`:''}
+    <textarea data-sn="${i}" placeholder="${esc(ses)} 發言…" aria-label="${i+1}號 ${esc(ses)} 發言">${esc(pos>=0?ord[pos].note:'')}</textarea>
+    ${sideBtns(i)}
+    <div class="btns"><button data-p="${i}">編輯</button><button data-nx>下一位 →</button></div>`;
+}
+function renderSpeech(){
+  $('sess').innerHTML=S.sessions.map((s,i)=>`<button data-s="${i}" class="${i===S.cur?'on':''}">${esc(s.name)}</button>`).join('')+`<button id="addSess">下一天</button><button id="editSess">改名／刪除</button>`;
+  const cs=S.sessions[S.cur];
+  $('sessNote').innerHTML=`<label style="font-size:14px;color:var(--mute);display:grid;gap:4px">${esc(cs.name)} 備註（夜間倒牌、平安夜等）<textarea data-snote rows="2" placeholder="例：夜間 5號倒牌；平安夜">${esc(cs.note||'')}</textarea></label>`;
+}
+
+/* ---------- player sheet ---------- */
+function openSheet(html){$('sheet').innerHTML=html;$('ov').classList.add('on')}
+function closeSheet(){$('ov').classList.remove('on');render();if(pendingRemote){const q=pendingRemote;pendingRemote=null;setTimeout(()=>applyRemote(q),50)}}
+const ABIL=[
+ [/預言家|魔鏡少女/,[['flow','警徽流','seq'],['chk','驗人','check']]],
+ [/女巫|煉金魔女/,[['save','救人','one'],['poison','毒人','one']]],
+ [/守衛/,[['guard','守護（每晚）','seq']]],
+ [/獵人|狼王/,[['shot','開槍帶走','one']]],
+ [/騎士/,[['duel','決鬥','check']]],
+ [/守墓人/,[['grave','守墓驗屍','check']]],
+ [/攝夢人/,[['dream','夢遊（每晚）','seq']]],
+ [/烏鴉/,[['crow','標記（每晚）','seq']]],
+ [/獵魔人/,[['hunt','狩獵','seq']]],
+ [/奇跡商人|奇蹟商人/,[['give','贈予物品','give']]],
+ [/狼美人/,[['charm','魅惑（每晚）','seq']]],
+ [/石像鬼/,[['gchk','驗身分','rolechk']]],
+ [/噩夢之影/,[['fear','恐懼（每晚）','seq']]],
+ [/尋香魅影/,[['mark','標記（每晚）','seq']]],
+ [/狼鴉之爪/,[['seal','封印（每晚）','seq']]],
+ [/蝕時狼妃/,[['lock','封鎖（每晚）','seq']]],
+ [/寂夜導師/,[['bless','庇護（每晚）','seq']]],
+ [/夜之貴族/,[['noble','授予（每晚）','seq']]],
+ [/覺醒孤獨少女/,[['idol','崇拜對象','one']]],
+ [/定序王子/,[['reorder','更改順序對象','one']]],
+ [/白晝學者/,[['sac','自爆帶走','one']]],
+ [/覺醒愚者/,[['shield','庇護（每晚）','seq']]],
+];
+function abilOf(p){const a=ABIL.find(([r])=>p.claim&&r.test(p.claim));return a?a[1]:[]}
+function abGet(p,k){if(k==='flow')return p.flow||[];p.ab=p.ab||{};return p.ab[k]}
+function abSet(p,k,v){if(k==='flow'){p.flow=v;return}p.ab=p.ab||{};p.ab[k]=v}
+function abText(p,k,type){const v=abGet(p,k);
+  if(type==='seq')return (v||[]).length?v.map(x=>x<0?'✕':x+1+'號').join(' → '):'';
+  if(type==='one')return v>=0?v+1+'號':'';
+  if(type==='give')return (v||[]).length?v.map(x=>`${x.t+1}號（${x.it}）`).join('、'):'';
+  if(type==='rolechk')return (v||[]).length?v.map(x=>`${x.t+1}號＝${x.r}`).join('、'):'';
+  return (v||[]).length?v.map(c=>`${c.t+1}號${c.r==='w'?'狼人':'好人'}`).join('、'):'';}
+function abSummary(p){return abilOf(p).map(([k,l,t])=>[l.replace(/（.*）/,''),abText(p,k,t)]).filter(x=>x[1])}
+const ABVERB={save:'救',poison:'毒',shot:'開槍帶走',idol:'崇拜',reorder:'更改順序',sac:'自爆帶走',guard:'守護',dream:'夢遊',crow:'標記',hunt:'狩獵',charm:'魅惑',fear:'恐懼',mark:'標記',seal:'封印',lock:'封鎖',bless:'庇護',noble:'授予',shield:'庇護',chk:'查驗',grave:'驗屍',duel:'決鬥'};
+function incomingOf(i){
+  const out=[];
+  S.players.forEach((p,g)=>{
+    const self=g===i,who=self?'自己':`${g+1}號`;
+    abilOf(p).forEach(([k,l,t])=>{
+      const v=abGet(p,k),vb=ABVERB[k]||l.replace(/（.*）/,'');
+      if(t==='give')(v||[]).forEach(x=>{if(x.t===i)out.push({giver:g,lucky:true,text:`🍀 幸運兒：被${who}送禮（${x.it}）`})});
+      else if(t==='rolechk')(v||[]).forEach(x=>{if(x.t===i)out.push({giver:g,text:`被${who}驗身分＝${x.r}`})});
+      else if(t==='check')(v||[]).forEach(x=>{if(x.t===i)out.push({giver:g,text:`被${who}${vb}（報${x.r==='w'?'狼人':'好人'}）`})});
+      else if(t==='one'){if(v===i)out.push({giver:g,text:`被${who}${vb}`})}
+      else if(t==='seq')(v||[]).forEach((x,idx)=>{if(x===i)out.push({giver:g,text:k==='flow'?(self?`警徽流第${idx+1}位是自己`:`在${g+1}號警徽流第${idx+1}位`):`被${who}${vb}（第${idx+1}晚）`})});
+    });
+  });
+  return out;
+}
+function abilHTML(p,i){
+  const P=S.players,SELF_OK={guard:1},nums=(attr,selfOk)=>P.map((q,j)=>j===i&&!selfOk?`<button disabled style="opacity:.35">${j+1}</button>`:`<button data-${attr}="${j}">${j+1}</button>`).join('');
+  return abilOf(p).map(([k,l,t])=>{
+    const cur=abText(p,k,t)||'<span class="mute">未記錄</span>',head=`<div class="sub" style="font-size:17px;font-weight:700;color:var(--ink);min-height:24px">${cur}</div>`;
+    if(t==='seq')return `<label>${l}（依序點號碼）${head}<div class="nums" data-k="${k}">${nums('sq',SELF_OK[k])}<button data-sq="-1" title="這一晚沒使用技能">✕</button><button data-sqpop>⌫</button><button data-sqclr>清空</button></div></label>`;
+    if(t==='one')return `<label>${l}<select data-one="${k}" aria-label="${l}"><option value="-1">${k==='save'||k==='poison'?'未使用':'無'}</option>${P.map((q,j)=>j===i&&k!=='reorder'?`<option value="${j}" disabled>${j+1}號${q.name?' '+esc(q.name):''}</option>`:`<option value="${j}"${abGet(p,k)===j?' selected':''}>${j+1}號${q.name?' '+esc(q.name):''}</option>`).join('')}</select></label>`;
+    if(t==='give')return `<label>${l}（選對象，再點物品）${head}<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px"><select id="gv-${k}" aria-label="贈予對象">${P.map((q,j)=>j===i?`<option value="${j}" disabled>${j+1}號</option>`:`<option value="${j}"${j===(i===0?1:0)?' selected':''}>${j+1}號${q.name?' '+esc(q.name):''}</option>`).join('')}</select><button data-give="${k}" data-it="查驗">查驗</button><button data-give="${k}" data-it="毒藥">毒藥</button><button data-give="${k}" data-it="獵人槍">獵人槍</button></div>${(abGet(p,k)||[]).length?`<button data-givepop="${k}" style="justify-self:start">⌫ 刪掉最後一筆</button>`:''}</label>`;
+    if(t==='rolechk')return `<label>${l}結果${head}<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:6px"><select id="rc-${k}" aria-label="${l}對象">${P.map((q,j)=>j===i?`<option value="${j}" disabled>${j+1}號</option>`:`<option value="${j}"${j===(i===0?1:0)?' selected':''}>${j+1}號${q.name?' '+esc(q.name):''}</option>`).join('')}</select><select id="rr-${k}" aria-label="驗到的身分">${tpl(S.tplId).roles.map(r=>`<option value="${esc(r[0])}">${esc(r[0])}</option>`).join('')}</select><button data-rchk="${k}">記錄</button></div>${(abGet(p,k)||[]).length?`<button data-rchkpop="${k}" style="justify-self:start">⌫ 刪掉最後一筆</button>`:''}</label>`;
+    return `<label>${l}結果${head}<div style="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px"><select id="ck-${k}" aria-label="${l}對象">${P.map((q,j)=>j===i?`<option value="${j}" disabled>${j+1}號</option>`:`<option value="${j}"${j===(i===0?1:0)?' selected':''}>${j+1}號${q.name?' '+esc(q.name):''}</option>`).join('')}</select><button data-ck="${k}" data-r="g">好人</button><button data-ck="${k}" data-r="w" style="color:var(--w);border-color:var(--w)">狼人</button></div>${(abGet(p,k)||[]).length?`<button data-ckpop="${k}" style="justify-self:start">⌫ 刪掉最後一筆</button>`:''}</label>`;
+  }).join('');
+}
+function badgeSheet(i){
+  openSheet(`<h3>警長 ${i+1} 號出局</h3>
+   <p style="margin:0">警徽要給誰？</p>
+   <div class="nums">${S.players.map((q,j)=>j===i||q.dead?`<button disabled style="opacity:.35">${j+1}${q.name?' '+esc(q.name):''}</button>`:`<button data-bg="${j}">${j+1}${q.name?' '+esc(q.name):''}</button>`).join('')}</div>
+   <div class="btns"><button data-bg="-1" style="border-color:#ff3b30;color:#ff3b30;font-weight:700">撕警徽</button></div>`);
+  $('sheet').dataset.i=i;
+}
+function playerSheet(i){
+  const p=S.players[i],t=tpl(S.tplId);
+  const roles=t.roles.map(r=>r[0]);
+  const chips=(field,opts)=>opts.map(o=>`<button data-f="${field}" data-v="${esc(o)}" class="${p[field]===o?'on':''}">${esc(o||'未定')}</button>`).join('');
+  openSheet(`<h3>${i+1} 號玩家<button data-close>完成</button></h3>
+   <label>名字<input id="pName" value="${esc(p.name)}" placeholder="可留空"></label>
+   <label>宣稱身分（他自己說的）<div class="chips">${chips('claim',['',...roles,'好人'])}</div></label>
+   <label>我的懷疑<div class="chips">${chips('guess',['',...roles,'好人','狼人陣營'])}</div></label>
+   <label>狀態<div class="chips"><button data-dead="0" class="${!p.dead?'on':''}">存活</button><button data-dead="1" class="${p.dead&&!p.boom?'on':''}">出局</button><button data-boom class="${p.boom?'on':''}" style="${p.boom?'':'color:#ff3b30;border-color:#ff3b30'}">狼人自爆</button></div>${p.boom?`<span>於「${esc(p.boom)}」自爆</span>`:''}</label>
+   ${abilOf(p).length?'<div class="sub" style="font-weight:700;margin-top:4px">技能紀錄（依宣稱身分）</div>':''}${abilHTML(p,i)}
+   <label>筆記<textarea id="pNote" rows="3" placeholder="例：第1天發言很划水、警徽流 3→7…">${esc(p.note)}</textarea></label>
+   <div class="btns"><button data-prev>← ${i===0?S.players.length:i} 號</button><button data-next>${i+2>S.players.length?1:i+2} 號 →</button></div>`);
+  const sh=$('sheet');sh.dataset.i=i;
+  $('pName').oninput=e=>{p.name=e.target.value;save()};
+  $('pNote').oninput=e=>{p.note=e.target.value;save()};
+}
+
+/* ---------- template sheet ---------- */
+let draft=null;
+function tplSheet(){
+  const t=tpl(S.tplId);
+  if(!draft)draft={id:t.id.startsWith('c')?t.id:'',name:t.id.startsWith('c')?t.name:t.name+'（自訂）',roles:t.roles.map(r=>r.slice()),tip:t.tip||''};draft.roles.forEach(r=>{});
+  const n=draft.roles.reduce((a,r)=>a+(+r[1]||0),0);
+  openSheet(`<h3>${draft.id?'編輯自訂版型':'新增自訂版型'}<button data-close>取消</button></h3>
+   <p class="mute" style="margin:0">內建版型不能直接改，會存成一個新的自訂版型。共 <b>${n}</b> 人。儲存並套用會清空目前紀錄。</p>
+   <label>版型名稱<input id="tName" value="${esc(draft.name)}"></label>
+   <div class="rl" style="gap:6px">${draft.roles.map((r,k)=>`<div class="row">
+     <input data-rn="${k}" value="${esc(r[0])}" aria-label="角色名稱">
+     <input data-rc="${k}" type="number" min="0" max="20" value="${r[1]}" aria-label="張數">
+     <select data-rk="${k}" aria-label="陣營">${Object.entries(CAMP).map(([c,l])=>`<option value="${c}"${r[2]===c?' selected':''}>${l}</option>`).join('')}</select>
+     <button data-rdel="${k}" aria-label="刪除角色">✕</button></div>`).join('')}</div>
+   <button data-radd>＋ 加一個角色</button>
+   <label>提醒文字<textarea id="tTip" rows="3">${esc(draft.tip)}</textarea></label>
+   <div class="btns"><button class="pri" data-tsave>儲存並套用</button>${draft.id?'<button data-tdel>刪除此版型</button>':''}</div>`);
+  $('tName').oninput=e=>draft.name=e.target.value;
+  $('tTip').oninput=e=>draft.tip=e.target.value;
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(e.target.id==='ov'){draft=null;closeSheet();return}
+  if(!b)return;const d=b.dataset;const ord=S.sessions[S.cur].order;
+  if(d.p!==undefined)return playerSheet(+d.p);
+  if(d.close!==undefined){draft=null;return closeSheet()}
+  const si=+$('sheet').dataset.i;
+  if(d.f){S.players[si][d.f]=d.v;render();return playerSheet(si)}
+  if(d.boom!==undefined){const p=S.players[si];if(p.boom)return playerSheet(si);const wasSher=S.sheriff===si;p.dead=true;p.boom=S.sessions[S.cur].name;
+    if(!p.guess){const r=tpl(S.tplId).roles.find(r=>r[2]==='w');p.guess=r?r[0]:'狼人陣營'}
+    checkSwallow();
+    save();render();if(wasSher)return badgeSheet(si);return playerSheet(si)}
+  if(d.dead){const was=S.players[si].dead;S.players[si].dead=d.dead==='1';if(d.dead==='0'){S.players[si].boom='';S.players[si].exiled='';checkSwallow()}save();if(!was&&S.players[si].dead&&S.sheriff===si){render();return badgeSheet(si)}return playerSheet(si)}
+  if(d.bg!==undefined){const to=+d.bg;if(!S.ex.includes(si))S.ex.push(si);S.ex=S.ex.filter(x=>x!==to);S.sheriff=to;S.torn=to<0;S.badgeLog.push({from:si,to,ses:S.sessions[S.cur].name});render();return playerSheet(si)}
+  if(d.sq){const p=S.players[si],k=b.parentElement.dataset.k;abSet(p,k,[...(abGet(p,k)||[]),+d.sq]);render();return playerSheet(si)}
+  if(d.sqpop!==undefined){const p=S.players[si],k=b.parentElement.dataset.k;abSet(p,k,(abGet(p,k)||[]).slice(0,-1));render();return playerSheet(si)}
+  if(d.sqclr!==undefined){const p=S.players[si],k=b.parentElement.dataset.k;abSet(p,k,[]);render();return playerSheet(si)}
+  if(d.ck){const p=S.players[si],t=+$('ck-'+d.ck).value;abSet(p,d.ck,[...(abGet(p,d.ck)||[]),{t,r:d.r}]);render();return playerSheet(si)}
+  if(d.ckpop){const p=S.players[si];abSet(p,d.ckpop,(abGet(p,d.ckpop)||[]).slice(0,-1));render();return playerSheet(si)}
+  if(d.give){const p=S.players[si],t=+$('gv-'+d.give).value;abSet(p,d.give,[...(abGet(p,d.give)||[]),{t,it:d.it}]);render();return playerSheet(si)}
+  if(d.givepop){const p=S.players[si];abSet(p,d.givepop,(abGet(p,d.givepop)||[]).slice(0,-1));render();return playerSheet(si)}
+  if(d.rchk){const p=S.players[si],t=+$('rc-'+d.rchk).value,r=$('rr-'+d.rchk).value;abSet(p,d.rchk,[...(abGet(p,d.rchk)||[]),{t,r}]);render();return playerSheet(si)}
+  if(d.rchkpop){const p=S.players[si];abSet(p,d.rchkpop,(abGet(p,d.rchkpop)||[]).slice(0,-1));render();return playerSheet(si)}
+  if(d.prev!==undefined)return playerSheet((si-1+S.players.length)%S.players.length);
+  if(d.next!==undefined)return playerSheet((si+1)%S.players.length);
+  if(d.s){S.cur=+d.s;return render()}
+  if(d.seat){S.sel=+d.seat;return render()}
+  if(d.nx!==undefined){const ord=S.sessions[S.cur].order,k=ord.findIndex(o=>o.p===S.sel),n=S.players.length;if(k>=0&&k<ord.length-1)S.sel=ord[k+1].p;else{let j=S.sel;for(let c=0;c<n;c++){j=((j+(S.sessions[S.cur].side||S.dir))%n+n)%n;if(!S.players[j].dead)break}S.sel=j}render();const t=document.querySelector('#center textarea');if(t)t.focus({preventScroll:true});return}
+  if(d.cand&&/警上/.test(S.sessions[S.cur].name)){const i=+d.cand;if(S.players[i].dead)return;if(!S.cands.includes(i))S.cands.push(i);else if(!S.wd.includes(i))S.wd.push(i);else{S.cands=S.cands.filter(x=>x!==i);S.wd=S.wd.filter(x=>x!==i)}return render()}
+  if(d.gui){const cs=S.sessions[S.cur],g=guiOf(cs),j=+d.gui,k=g.indexOf(j);k<0?g.push(j):g.splice(k,1);cs.gui=g;return render()}
+  if(d.vt){S.vcur=+d.vt;return render()}
+  if(d.vts){S.vcurSh=+d.vts;return render()}
+  if(d.vok!==undefined){const v=S.votes[+d.vok];const bg=confirmVote(v);render();if(bg>=0)badgeSheet(bg);return}
+  if(d.vundo!==undefined){undoVote(S.votes[+d.vundo]);return render()}
+  if(b.id==='byS'||b.id==='byP'){S.dmode=b.id==='byS'?'s':'p';return render()}
+  if(b.id==='addSess'){let n=S.sessions.filter(s=>/^第\d+天$/.test(s.name)).length+1;while(S.sessions.some(s=>s.name==='第'+n+'天'))n++;S.sessions.push({name:'第'+n+'天',order:[]});S.cur=S.sessions.length-1;return render()}
+  if(b.id==='editSess'){const s=S.sessions[S.cur];openSheet(`<h3>這一輪<button data-close>完成</button></h3><label>名稱<input id="sName" value="${esc(s.name)}"></label><button data-sdel ${S.sessions.length<2?'disabled':''}>刪除這一輪</button>`);$('sName').oninput=e=>{const old=s.name,nw=e.target.value;S.votes.forEach(v=>{if(v.ses===old)v.ses=nw});(S.badgeLog||[]).forEach(b=>{if(b.ses===old)b.ses=nw});S.players.forEach(p=>{if(p.boom===old)p.boom=nw});s.name=nw;save()};return}
+  if(d.sdel!==undefined){const nm=S.sessions[S.cur].name;S.votes=S.votes.filter(v=>v.ses!==nm);S.sessions.splice(S.cur,1);S.cur=Math.max(0,S.cur-1);return closeSheet()}
+  if(d.side){const dir=+d.side,ss=S.sessions[S.cur];genOrder(S.sheriff+dir,dir,S.sheriff);ss.side=dir;ss.sideFrom=S.sheriff;delete ss.first;return render()}
+  if(d.first){const dir=+d.first,ss=S.sessions[S.cur];genOrder(S.sel,dir,-1);ss.side=dir;ss.first=S.sel;delete ss.sideFrom;return render()}
+  if(d.reside){const dir=+d.reside,ss=S.sessions[S.cur],shMode=S.sheriff>=0&&!S.swallowed&&!/警上/.test(ss.name);
+    if(shMode){genOrder(S.sheriff+dir,dir,S.sheriff);ss.side=dir;ss.sideFrom=S.sheriff;delete ss.first}
+    else{genOrder(ss.first,dir,-1);ss.side=dir}
+    return render()}
+  if(d.clearord!==undefined){const ss=S.sessions[S.cur];ss.order=ss.order.filter(o=>o.note.trim());ss.side=0;delete ss.first;delete ss.sideFrom;return render()}
+  if(b.id==='tplEdit'){draft=null;return tplSheet()}
+  if(d.tplok){S=fresh(d.tplok);fitPlayers();return closeSheet()}
+  if(d.radd!==undefined){draft.roles.push(['新角色',1,'g']);return tplSheet()}
+  if(d.rdel){draft.roles.splice(+d.rdel,1);return tplSheet()}
+  if(d.tsave!==undefined){
+    draft.roles=draft.roles.filter(r=>r[0].trim()&&+r[1]>0).map(r=>[r[0].trim(),+r[1],r[2]]);
+    if(!draft.roles.length)return;
+    if(!draft.id){draft.id='c'+Date.now();custom.push(draft)}else{const k=custom.findIndex(c=>c.id===draft.id);custom[k]=draft}
+    const nid=draft.id;draft=null;S=fresh(nid);fitPlayers();return closeSheet()}
+  if(d.tdel!==undefined){custom=custom.filter(c=>c.id!==draft.id);S.tplId=BUILT[0].id;draft=null;fitPlayers();return closeSheet()}
+  if(b.id==='syncBtn')return openSyncSheet();
+  if(d.sync){
+    if(d.sync==='create'){syncCfg={enabled:true,code:genCode()};saveSyncCfg();initSync(true).then(()=>openSyncSheet());return}
+    if(d.sync==='join'){const v=$('syncCodeIn');return joinSync(v?v.value:'')}
+    if(d.sync==='joinok'){const code=pendingJoin&&pendingJoin.code;pendingJoin=null;if(code){syncCfg={enabled:true,code};saveSyncCfg();adoptRemoteOnce=true;initSync(false).then(()=>openSyncSheet())}return}
+    if(d.sync==='copycode'){if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(syncCfg.code).then(()=>{b.textContent='已複製 ✓'},()=>{});return}
+    if(d.sync==='retry'){initSync(false).then(()=>openSyncSheet());return}
+    if(d.sync==='off'){disableSync(false);return openSyncSheet()}
+    if(d.sync==='delcloud'){openSheet(`<h3>刪除雲端紀錄</h3><p style="margin:0">會刪除 Firebase 上這間房的紀錄並停用同步；這台裝置的本機紀錄會保留。另一台裝置之後就同步不到。確定嗎？</p><div class="btns"><button class="pri" data-sync="delok">確定刪除雲端紀錄</button><button data-sync="back">取消</button></div>`);return}
+    if(d.sync==='back')return openSyncSheet();
+    if(d.sync==='delok'){const ref=fbDb&&syncDocId?fbDb.collection('werewolfBoards').doc(syncDocId):null;Promise.resolve(ref?ref.delete():null).catch(()=>{}).then(()=>{disableSync(true);openSyncSheet()});return}
+    return}
+  if(b.id==='expBtn'){
+    const blob=new Blob([JSON.stringify({S:JSON.parse(ser()),custom},null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='狼人殺紀錄-'+tpl(S.tplId).name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return}
+  if(b.id==='impBtn'){$('impFile').click();return}
+  if(d.impok!==undefined){if(IMP&&IMP.S){S=IMP.S;if(IMP.custom)custom=IMP.custom;UNDO=[];REDO=[];CUR=null;fitPlayers();IMP=null;return closeSheet()}return}
+  if(b.id==='resetBtn'){
+    if(b.dataset.armed){S=fresh(S.tplId);fitPlayers();delete b.dataset.armed;b.textContent='新的一局';return render()}
+    b.dataset.armed=1;b.textContent='確定清空？再按一次';setTimeout(()=>{delete b.dataset.armed;b.textContent='新的一局'},3500);return}
+  if(b.id==='undoBtn')return stepTo(UNDO,REDO);
+  if(b.id==='redoBtn')return stepTo(REDO,UNDO);
+  if(b.id==='copyBtn'){
+    const txt=buildCopyText();
+    const done=ok=>{b.textContent=ok?'已複製 ✓':'無法複製';setTimeout(()=>b.textContent='複製紀錄',1800)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>done(true),()=>{done(false);openSheet(`<h3>手動複製紀錄<button data-close>完成</button></h3><textarea rows="14" readonly>${esc(txt)}</textarea>`)});
+    else{done(false);openSheet(`<h3>手動複製紀錄<button data-close>完成</button></h3><textarea rows="14" readonly>${esc(txt)}</textarea>`)}
+  }
+});
+document.addEventListener('input',e=>{
+  lastInputAt=Date.now();
+  const d=e.target.dataset;
+  if(d.sn!==undefined){const p=+d.sn,ses=S.sessions[S.cur],ord=ses.order,val=e.target.value;let k=ord.findIndex(x=>x.p===p);
+    if(!val.trim()){if(k>=0){if(ses.side)ord[k].note='';else{ord.splice(k,1);k=-1}}}else{if(k<0){ord.push({p,note:''});k=ord.length-1}ord[k].note=val}
+    renderSpeech();renderSeats();const sb=document.querySelector('#center .sub');if(sb)sb.textContent=ses.name+(k>=0?' · 第'+(k+1)+'位發言':'');renderDigest();save()}
+  if(d.snote!==undefined){S.sessions[S.cur].note=e.target.value;renderDigest();save()}
+  if(d.rn!==undefined)draft.roles[+d.rn][0]=e.target.value;
+  if(d.rc!==undefined){draft.roles[+d.rc][1]=+e.target.value||0}
+});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset;
+  if(d.rk!==undefined)draft.roles[+d.rk][2]=e.target.value;
+  if(d.rc!==undefined)tplSheet();
+  if(e.target.id==='tplSel'){const id=e.target.value;if(id===S.tplId)return;e.target.value=S.tplId;
+    openSheet(`<h3>換版型</h3><p style="margin:0">換成「${esc(tplLabel(tpl(id)))}」會清空所有紀錄（發言、投票、筆記、備註），確定嗎？</p><div class="btns"><button class="pri" data-tplok="${esc(id)}">確定換版型並清空</button><button data-close>取消</button></div>`);return}
+  if(d.one!==undefined){const si=+$('sheet').dataset.i;abSet(S.players[si],d.one,+e.target.value);save();render();return}
+  if(e.target.id==='meSel'){S.me=+e.target.value;return render()}
+  if(e.target.id==='impFile'){const f=e.target.files[0];e.target.value='';if(!f)return;
+    f.text().then(txt=>{try{IMP=JSON.parse(txt)}catch(err){IMP=null}
+      if(!IMP||!IMP.S||!IMP.S.players||!IMP.S.sessions){openSheet('<h3>匯入失敗</h3><p style="margin:0">這個檔案不是有效的紀錄檔。</p><div class="btns"><button data-close>完成</button></div>');return}
+      const tn=(IMP.custom||[]).concat(BUILT).find(x=>x.id===IMP.S.tplId);
+      openSheet(`<h3>匯入紀錄</h3><p style="margin:0">匯入「${esc(tn?tplLabel(tn):'未知版型')}」的紀錄會覆蓋目前所有紀錄，確定嗎？</p><div class="btns"><button class="pri" data-impok>確定匯入</button><button data-close>取消</button></div>`)});
+    return}
+  if(d.vote!==undefined){const v=S.votes[+d.vi],x=e.target.value;if(x==='')delete v.v[d.vote];else v.v[d.vote]=+x;render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ov').classList.contains('on')){draft=null;closeSheet()}});
+
+/* ---------- boot ---------- */
+function start(hot){
+  try{custom=JSON.parse(localStorage.getItem(CKEY)||'[]')}catch(e){custom=[]}
+  try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){S=null}
+  if(hot&&hot.S){S=hot.S;if(hot.custom)custom=hot.custom}
+  if(!S||!S.players)S=fresh(BUILT[0].id);
+  fitPlayers();render();updUR();
+  if(syncCfg&&syncCfg.enabled)initSync(false);else syncStatus('同步未啟用 · 紀錄只存在這台裝置');
+}
+window.addEventListener('online',()=>{if(syncCfg&&syncCfg.enabled&&!syncReady)initSync(false)});
+window.claude?.hot?.snapshot?.(()=>({S,custom}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
