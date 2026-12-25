@@ -148,6 +148,7 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 .vrow select{min-width:0;width:100%}
 .vrow select{min-height:40px;padding:4px 6px}
 .vrow label.sh1{color:var(--moon)}
+@media (max-width:700px){.vrow{grid-template-columns:repeat(3,minmax(0,1fr))}.vrow label{grid-template-columns:1.9em minmax(0,1fr)}.vrow select{font-size:15px;padding:4px 2px 4px 6px}}
 .tally{display:grid;gap:4px;margin-top:6px}
 .tally div{display:grid;grid-template-columns:4.5em 3.5em minmax(0,1fr);gap:6px;align-items:center;font-size:15px}
 .tally .bar{height:10px;border-radius:5px;background:var(--moon)}
