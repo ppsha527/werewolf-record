@@ -48,6 +48,8 @@ header svg{width:52px;height:52px;flex:none}
       <button id="undoBtn" aria-label="上一步">↶ 上一步</button>
       <button id="redoBtn" aria-label="下一步">下一步 ↷</button>
       <button id="copyBtn">複製紀錄</button>
+      <button id="saveGameBtn">儲存本場</button>
+      <button id="archiveBtn">紀錄庫</button>
       <button id="expBtn">匯出</button>
       <button id="impBtn">匯入</button><input type="file" id="impFile" accept=".json,application/json" hidden>
       <button id="modeBtn" style="display:none">純顯示</button>
@@ -633,6 +635,20 @@ function renderSpeech(){
   $('sessNote').innerHTML=`<label style="font-size:14px;color:var(--mute);display:grid;gap:4px">${esc(cs.name)} 備註（夜間倒牌、平安夜等）<textarea data-snote rows="2" placeholder="例：夜間 5號倒牌；平安夜">${esc(cs.note||'')}</textarea></label>`;
 }
 
+
+/* ---------- archive: saved game text records (local) ---------- */
+const AKEY='wolfnote-archive-v1';
+function archList(){try{return JSON.parse(localStorage.getItem(AKEY)||'[]')}catch(e){return[]}}
+function archSave(list){try{localStorage.setItem(AKEY,JSON.stringify(list))}catch(e){}}
+function archiveSheet(){
+  const list=archList();
+  openSheet(`<h3>紀錄庫（${list.length} 場）<button data-close>完成</button></h3>`+
+   (list.length?list.map((g,i)=>`<div style="display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px">
+     <div style="font-weight:700">${esc(g.at)}｜${esc(g.tpl)}</div>
+     <div class="btns"><button data-archview="${i}">查看</button><button data-archcopy="${i}">複製</button><button data-archdl="${i}">下載 txt</button><button data-archdel="${i}">刪除</button></div></div>`).join('')
+   :'<p class="mute" style="margin:0">還沒有儲存的場次。打完一場按「儲存本場」就會存在這裡。</p>'));
+}
+
 /* ---------- player sheet ---------- */
 function openSheet(html){$('sheet').innerHTML=html;$('ov').classList.add('on')}
 function closeSheet(){$('ov').classList.remove('on');render();if(pendingRemote){const q=pendingRemote;pendingRemote=null;setTimeout(()=>applyRemote(q),50)}}
@@ -800,6 +816,13 @@ document.addEventListener('click',e=>{
     const nid=draft.id;draft=null;S=fresh(nid);fitPlayers();return closeSheet()}
   if(d.tdel!==undefined){custom=custom.filter(c=>c.id!==draft.id);S.tplId=BUILT[0].id;draft=null;fitPlayers();return closeSheet()}
   if(b.id==='modeBtn'){const on=document.body.classList.toggle('viewonly');try{localStorage.setItem('wolfnote-viewonly',on?'1':'')}catch(e){}b.textContent=on?'可編輯':'純顯示';return}
+  if(b.id==='saveGameBtn'){const list=archList();const now=new Date();const at=now.getFullYear()+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+String(now.getDate()).padStart(2,'0')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');list.unshift({at,tpl:tpl(S.tplId).name,text:buildCopyText()});archSave(list);b.textContent='已儲存 ✓';setTimeout(()=>b.textContent='儲存本場',1800);return}
+  if(b.id==='archiveBtn')return archiveSheet();
+  if(d.archview!==undefined){const g=archList()[+d.archview];if(g)openSheet(`<h3>${esc(g.at)}｜${esc(g.tpl)}<button data-archback>返回</button></h3><textarea rows="16" readonly>${esc(g.text)}</textarea>`);return}
+  if(d.archback!==undefined)return archiveSheet();
+  if(d.archcopy!==undefined){const g=archList()[+d.archcopy];if(g&&navigator.clipboard)navigator.clipboard.writeText(g.text).then(()=>{b.textContent='已複製 ✓'},()=>{});return}
+  if(d.archdl!==undefined){const g=archList()[+d.archdl];if(g){const blob=new Blob([g.text],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='狼人殺紀錄-'+g.tpl+'-'+g.at.replace(/[/ :]/g,'')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}return}
+  if(d.archdel!==undefined){if(b.dataset.armed){const list=archList();list.splice(+d.archdel,1);archSave(list);return archiveSheet()}b.dataset.armed=1;b.textContent='確定刪除？再按一次';setTimeout(()=>{delete b.dataset.armed;b.textContent='刪除'},3500);return}
   if(b.id==='syncBtn')return openSyncSheet();
   if(d.sync){
     if(d.sync==='create'){syncCfg={enabled:true,code:genCode()};saveSyncCfg();initSync(true).then(()=>openSyncSheet());return}
