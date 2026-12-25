@@ -98,7 +98,7 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 </style>
 <main class="wrap main">
 <div class="colL">
-<section class="card" style="order:1">
+<section class="card" id="tableCard" style="order:1">
   <h2>圓桌</h2>
   <p class="mute" style="margin:-6px 0 12px">點座位選人，在桌子中間打這一輪的發言；金色箭頭是發言方向</p>
   <div class="table" id="players"><div id="seats"></div><div class="center" id="center"></div></div>
@@ -178,18 +178,51 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 .sess button.on{background:var(--moon);color:#141823;border-color:var(--moon);font-weight:700}
 .empty{padding:16px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:10px}
 </style>
-<section class="card" style="order:2">
+<section class="card" id="sessCard" style="order:2">
   <h2>發言順序</h2>
   <div class="sess" id="sess"></div>
   <div id="sessNote"></div>
 </section>
 
-<section class="card" style="order:5">
+<section class="card" id="digestCard" style="order:5">
   <h2>發言內容</h2>
   <div class="seg"><button id="byS">依輪次</button><button id="byP">依玩家</button></div>
   <div class="dg" id="digest"></div>
 </section>
 </div>
+
+<style>
+/* 平板橫放：一屏全顯示，不用捲動整頁（各卡片內部可捲） */
+@media (orientation:landscape) and (min-width:900px){
+  body{height:100dvh;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
+  header{padding:8px 0}
+  header .wrap{flex-wrap:nowrap;gap:10px;max-width:none}
+  header svg{width:30px;height:30px}
+  header h1{font-size:22px;flex:none}
+  .bar{width:auto;flex:1;flex-wrap:nowrap}
+  .bar select{flex:1 1 160px;min-height:38px}
+  .bar button{min-height:38px;padding:0 10px;white-space:nowrap}
+  .tip{display:none}
+  .tip:not(:empty){display:block;position:absolute;top:52px;right:16px;width:auto;background:rgba(10,13,23,.85);padding:2px 10px;border-radius:8px;z-index:5}
+  .main{flex:1;min-height:0;max-width:none;width:100%;padding:10px 12px;gap:10px;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(0,1.15fr);
+    grid-template-areas:"table sess digest" "table sheriff exile"}
+  .colL,.colR{display:contents}
+  section.card{padding:10px 12px;overflow-y:auto;min-height:0}
+  #tableCard{grid-area:table;display:flex;flex-direction:column;overflow:hidden}
+  #sessCard{grid-area:sess}
+  #digestCard{grid-area:digest}
+  #shCard{grid-area:sheriff}
+  #exCard{grid-area:exile}
+  h2{font-size:16px;margin:0 0 6px}
+  #tableCard .mute{display:none}
+  .table{flex:1;min-height:0;width:auto;max-width:100%;aspect-ratio:auto;margin:auto}
+  .dg{grid-template-columns:1fr}
+  button{min-height:38px}
+  input,select,textarea{min-height:38px}
+}
+</style>
 </main>
 
 <style>
