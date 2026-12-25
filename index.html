@@ -78,7 +78,8 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 .seat.mine{box-shadow:0 0 0 3px #3b82f6}
 .seat .mts{display:flex;gap:2px;justify-content:center;margin-top:1px}
 .seat .mt{font-size:clamp(9px,2.3cqw,12px);line-height:1.15;padding:0 3px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
-.seat .mt.fill{color:#fff;border-color:transparent}
+.seat .mt{color:var(--moon);border-color:var(--moon)}
+.seat .mt.fill{background:var(--moon);color:#141823;border-color:transparent}
 .seat .mt.g{border-style:dashed;background:var(--panel)}
 .seat .cd{position:absolute;top:-9px;left:-9px;font-size:11px;font-weight:700;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 4px}
 .seat .lk{position:absolute;bottom:-9px;left:-9px;font-size:12px;line-height:1.2;background:#14532d;border:1px solid #7ee787;border-radius:8px;padding:1px 4px}
@@ -278,7 +279,7 @@ function strokeCmp(a,b){const x=STROKE[a],y=STROKE[b];if(x!==undefined&&y!==unde
 function allT(){return BUILT.concat(custom).sort((a,b)=>strokeCmp((a.name||'')[0],(b.name||'')[0])||STRCOL.compare(a.name||'',b.name||''))}
 function tpl(id){return allT().find(t=>t.id===id)||BUILT[0]}
 function total(t){return t.roles.reduce((a,r)=>a+(+r[1]||0),0)}
-function ab2(n){return n==='狼人陣營'?'狼':n.length<=2?n:n.slice(0,2)}
+function ab2(n){return (n||'')[0]||''}
 function campOf(name){if(name==='狼人陣營')return'w';if(name==='好人')return'g';const r=tpl(S.tplId).roles.find(r=>r[0]===name);return r?r[2]:'u'}
 const BASE_ROLES=['預言家','女巫','獵人','平民','狼人'];
 function specialRoles(t){return t.roles.map(r=>r[0]).filter(n=>!BASE_ROLES.includes(n))}
@@ -588,7 +589,7 @@ function renderSeats(){
     const a=-Math.PI/2+i*2*Math.PI/n,pos=ord.findIndex(o=>o.p===i);
     return `<button class="seat${S.me===i?' mine':''}${p.dead?' dead':''}${S.sel===i?' sel':''}" data-seat="${i}" style="left:${50+R*Math.cos(a)}%;top:${50+R*Math.sin(a)}%" aria-label="${i+1}號">
       ${S.me===i?'<span class="me">我</span>':''}${incomingOf(i).some(x=>x.lucky)?'<span class="lk" title="幸運兒">🍀</span>':''}${pos>=0?`<span class="ord">${pos+1}</span>`:''}${p.boom?'<span class="cd" style="color:#ff3b30;border-color:#ff3b30">自爆</span>':S.wd.includes(i)?'<span class="cd">退水</span>':S.cands.includes(i)?'<span class="cd">上警</span>':''}
-      <span class="num">${i+1}</span>${p.claim||p.guess?`<span class="mts">${p.claim?`<span class="mt fill c-${campOf(p.claim)}">${esc(ab2(p.claim))}</span>`:''}${p.guess?`<span class="mt g c-${campOf(p.guess)}">${esc(ab2(p.guess))}</span>`:''}</span>`:`<span class="nm">${esc(p.name)}</span>`}
+      <span class="num">${i+1}</span>${p.claim||p.guess?`<span class="mts">${p.claim?`<span class="mt fill">${esc(ab2(p.claim))}</span>`:''}${p.guess?`<span class="mt g">${esc(ab2(p.guess))}</span>`:''}</span>`:`<span class="nm">${esc(p.name)}</span>`}
       ${S.sheriff===i?'<span class="sf">警長</span>':S.ex.includes(i)?'<span class="sf ex">前警長</span>':''}
     </button>`}).join('');
 }
