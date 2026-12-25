@@ -206,13 +206,14 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 /* 平板橫放：初版頁面配置，只縮按鈕字＋純顯示切換 */
 @media (min-width:768px){
   #modeBtn{display:block!important}
+  .table{width:min(100%,860px);max-width:none}
 }
 @media (orientation:landscape) and (min-width:900px){
   .bar button{font-size:clamp(11px,1.35vw,14px);padding:0 8px;white-space:nowrap}
   button{font-size:13px}
   .nums button,.sess button{font-size:13px;padding:0 4px}
   .main{max-width:none}
-  .table{max-width:min(100%,860px)}
+  .table{width:min(100%,860px);max-width:none}
   #modeBtn{display:block!important}
   body.viewonly #sessCard,body.viewonly #shCard,body.viewonly #exCard{display:none}
   body.viewonly .bar>*:not(#modeBtn){display:none}
