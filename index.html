@@ -231,7 +231,9 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   body.viewonly section.card{overflow-y:auto;min-height:0;height:100%}
   body.viewonly #tableCard{display:flex;flex-direction:column;overflow:hidden}
   body.viewonly #tableCard .mute{display:none}
-  body.viewonly .table{width:min(100%,calc(100dvh - 230px));margin:auto}
+  body.viewonly #tableCard h2,body.viewonly #digestCard h2{display:none}
+  body.viewonly section.card{padding:8px}
+  body.viewonly .table{width:min(100%,calc(100dvh - 140px));margin:auto}
   body.viewonly .dg{grid-template-columns:1fr}
 }
 
@@ -250,6 +252,8 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   body.viewonly section.card{overflow-y:auto;min-height:0;height:100%}
   body.viewonly #tableCard{display:flex;flex-direction:column;overflow:hidden}
   body.viewonly #tableCard .mute{display:none}
+  body.viewonly #tableCard h2,body.viewonly #digestCard h2{display:none}
+  body.viewonly section.card{padding:8px}
   body.viewonly .table{width:min(100%,calc(52dvh - 90px));margin:auto}
   body.viewonly .center textarea,body.viewonly .center .btns{display:none}
   body.viewonly .seat{pointer-events:none}
