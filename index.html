@@ -202,6 +202,9 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
 
 <style>
 /* 平板橫放：初版頁面配置，只縮按鈕字＋純顯示切換 */
+@media (min-width:768px){
+  #modeBtn{display:block!important}
+}
 @media (orientation:landscape) and (min-width:900px){
   .bar button{font-size:clamp(11px,1.35vw,14px);padding:0 8px;white-space:nowrap}
   button{font-size:13px}
@@ -212,7 +215,10 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   body.viewonly .center textarea,body.viewonly .center .btns{display:none}
   body.viewonly .seat{pointer-events:none}
   body.viewonly{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
-  body.viewonly header{padding:8px 0}
+  body.viewonly header{padding:6px 0}
+  body.viewonly header .wrap{flex-wrap:nowrap;align-items:center}
+  body.viewonly header svg{width:28px;height:28px}
+  body.viewonly .bar{width:auto;flex:none}
   body.viewonly header h1{font-size:20px}
   body.viewonly .tip{display:none!important}
   body.viewonly .main{flex:1;min-height:0;max-width:none;width:100%;padding:10px 12px;gap:10px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:stretch}
@@ -220,7 +226,28 @@ section.card{background:var(--panel);border:1px solid var(--line);border-radius:
   body.viewonly section.card{overflow-y:auto;min-height:0;height:100%}
   body.viewonly #tableCard{display:flex;flex-direction:column;overflow:hidden}
   body.viewonly #tableCard .mute{display:none}
-  body.viewonly .table{width:min(100%,calc(100dvh - 160px));margin:auto}
+  body.viewonly .table{width:min(100%,calc(100dvh - 230px));margin:auto}
+  body.viewonly .dg{grid-template-columns:1fr}
+}
+
+@media (orientation:portrait) and (min-width:768px){
+  body.viewonly{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  body.viewonly header{padding:6px 0}
+  body.viewonly header .wrap{flex-wrap:nowrap;align-items:center}
+  body.viewonly header svg{width:28px;height:28px}
+  body.viewonly header h1{font-size:20px}
+  body.viewonly .bar{width:auto;flex:none}
+  body.viewonly .bar>*:not(#modeBtn){display:none}
+  body.viewonly .tip{display:none!important}
+  body.viewonly .main{flex:1;min-height:0;max-width:none;width:100%;padding:10px 12px;gap:10px;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1.1fr) minmax(0,1fr)}
+  body.viewonly .colL,body.viewonly .colR{display:contents}
+  body.viewonly #sessCard,body.viewonly #shCard,body.viewonly #exCard{display:none}
+  body.viewonly section.card{overflow-y:auto;min-height:0;height:100%}
+  body.viewonly #tableCard{display:flex;flex-direction:column;overflow:hidden}
+  body.viewonly #tableCard .mute{display:none}
+  body.viewonly .table{width:min(100%,calc(52dvh - 90px));margin:auto}
+  body.viewonly .center textarea,body.viewonly .center .btns{display:none}
+  body.viewonly .seat{pointer-events:none}
   body.viewonly .dg{grid-template-columns:1fr}
 }
 </style>
